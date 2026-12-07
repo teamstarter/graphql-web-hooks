@@ -16,7 +16,7 @@ program
     } catch (e: any) {
       throw new Error('Could not load the given config.' + e.message)
     }
-    const models = getModels({dbConfig})
+    const models = getModels({ dbConfig })
     await migrate(models)
     await models.sequelize.close()
   })

@@ -69,7 +69,6 @@ describe('Test server options', () => {
   beforeAll(async () => {
     await migrateDatabase()
     await seedDatabase()
-    
   })
 
   beforeEach(async () => {

@@ -4,8 +4,16 @@ import type {
   SequelizeModels,
 } from '@teamstarter/graphql-sequelize-generator/src/types/types'
 import { Op } from 'sequelize'
+import { UrlOptions, validateWebhookUrl } from '../url'
+import { refuseHiddenFields, withoutSystemFields } from './guards'
 import { getModelHooks, runAfter, runBefore } from './hooks'
 import { Scope } from './scope'
+
+export type WebhookDeclarationOptions = {
+  urlOptions?: UrlOptions
+  maskHeaderValues?: boolean
+  additionalMutations?: Record<string, any>
+}
 
 const isEmptyWhere = (where: any) =>
   !where ||
@@ -16,9 +24,20 @@ export default function WebhookConfiguration(
   graphqlTypes: InAndOutTypes,
   models: SequelizeModels,
   scope: Scope,
-  hooks: unknown
+  hooks: unknown,
+  {
+    urlOptions = {},
+    maskHeaderValues = false,
+    additionalMutations,
+  }: WebhookDeclarationOptions = {}
 ): ModelDeclarationType<any> {
   const hook = getModelHooks(hooks, 'webhook')
+  // Fields that cannot be read, so cannot be used to filter or sort either.
+  const hiddenPaths = [
+    'secret',
+    'previousSecret',
+    ...(maskHeaderValues ? ['headers.value'] : []),
+  ]
 
   // Subscribers only receive the events of the webhooks of their scope.
   const subscriptionFilter =
@@ -36,8 +55,12 @@ export default function WebhookConfiguration(
     model: models.webhook,
     actions: ['list', 'update', 'create', 'delete', 'count'],
     subscriptions: ['create', 'update', 'delete'],
+    // The signing secrets are only returned by webhookSave and webhookSecretRotate.
+    excludeFields: ['secret', 'previousSecret'],
+    ...(additionalMutations ? { additionalMutations } : {}),
     list: {
       beforeList: async ({ findOptions, args, context, info }) => {
+        refuseHiddenFields('webhook', args, hiddenPaths)
         const options = await runBefore(
           hook.list.before,
           { findOptions, args, context, info },
@@ -60,11 +83,12 @@ export default function WebhookConfiguration(
           { source, args, context, info },
           args.webhook
         )
-        // The scope of a webhook always comes from the request, never from its input.
+        // The scope and the state of a webhook never come from its input.
         args.webhook = {
-          ...attributes,
+          ...withoutSystemFields(attributes),
           securityMetadata: scope.metadata(context),
         }
+        await validateWebhookUrl(args.webhook.url, urlOptions)
         return args.webhook
       },
       afterCreate: async ({ createdEntity, source, args, context, info }) => {
@@ -86,10 +110,13 @@ export default function WebhookConfiguration(
           { source, args, context, info },
           args.webhook
         )
-        // The scope of a webhook never changes through its input.
-        const { securityMetadata, ...data } = attributes
+        // The scope and the state of a webhook never change through its input.
+        const data = withoutSystemFields(attributes)
         args.webhook = data
         await scope.getWebhook(context, data.id)
+        if (data.url !== undefined && data.url !== null) {
+          await validateWebhookUrl(data.url, urlOptions)
+        }
         return data
       },
       afterUpdate: async ({

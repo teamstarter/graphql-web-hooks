@@ -10,7 +10,8 @@ export default function HeaderConfiguration(
   graphqlTypes: InAndOutTypes,
   models: SequelizeModels,
   scope: Scope,
-  hooks: unknown
+  hooks: unknown,
+  { maskHeaderValues = false }: { maskHeaderValues?: boolean } = {}
 ): ModelDeclarationType<any> {
   return webhookChildConfiguration({
     modelName: 'header',
@@ -19,5 +20,7 @@ export default function HeaderConfiguration(
     hooks,
     actions: ['create', 'update', 'delete', 'count'],
     subscriptions: ['update', 'delete'],
+    // A masked value cannot be read, so cannot be used to filter or sort.
+    hiddenFields: maskHeaderValues ? ['value'] : [],
   })
 }

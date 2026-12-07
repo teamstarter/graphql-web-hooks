@@ -112,4 +112,20 @@ describe('Test callWebhook function', () => {
     expect(postRequest.mock.calls.length).toBe(2)
     expect(postRequest.mock.calls).toMatchSnapshot()
   })
+
+  it('calls the next webhooks when one fails, then throws the first error', async () => {
+    const callWebhook = getCallWebhook((context) => context)
+    postRequest
+      .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+      .mockRejectedValueOnce(new Error('ETIMEDOUT'))
+
+    await expect(
+      callWebhook({
+        eventType: 'publish',
+        context: { userId: 1 },
+        data: { key: 'value' },
+      })
+    ).rejects.toThrow('Error during the request: Error: ECONNREFUSED')
+    expect(postRequest.mock.calls.length).toBe(2)
+  })
 })

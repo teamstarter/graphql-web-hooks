@@ -1,0 +1,77 @@
+/** `pending`: waiting for its first send or a retry. `succeeded`: a 2xx
+ * response. `failed`: no 2xx response after the last retry. */
+export const DELIVERY_STATUSES = ['pending', 'succeeded', 'failed']
+
+/**
+ * One delivery of an event to a webhook. Its retries update the same row, so
+ * the receiver gets the same delivery id on each attempt.
+ */
+export default function WebhookDelivery(sequelize: any, DataTypes: any) {
+  var WebhookDelivery = sequelize.define(
+    'webhookDelivery',
+    {
+      id: {
+        type: DataTypes.INTEGER,
+        primaryKey: true,
+        autoIncrement: true,
+      },
+      webhookId: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+      },
+      eventType: {
+        type: DataTypes.STRING,
+        allowNull: false,
+      },
+      payload: {
+        type: DataTypes.JSON,
+        allowNull: true,
+      },
+      status: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'pending',
+        validate: { isIn: [DELIVERY_STATUSES] },
+      },
+      // HTTP status of the last attempt, when there was a response.
+      responseStatus: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      // The first 2 KB of the response body of the last attempt.
+      responseBody: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      // Why the last attempt got no response (timeout, refused address...).
+      error: {
+        type: DataTypes.TEXT,
+        allowNull: true,
+      },
+      durationMs: {
+        type: DataTypes.INTEGER,
+        allowNull: true,
+      },
+      // Number of attempts made so far.
+      attempt: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      nextAttemptAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      isTest: {
+        type: DataTypes.BOOLEAN,
+        allowNull: false,
+        defaultValue: false,
+      },
+    },
+    {
+      freezeTableName: true,
+      tableName: 'webhookDelivery',
+    }
+  )
+  return WebhookDelivery
+}
