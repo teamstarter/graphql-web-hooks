@@ -23,7 +23,7 @@ const {
 } = require('./../lib/index')
 
 const { getMetadataFromContext } = require('./tools')
-var dbConfig = require(path.join(__dirname, '/sqliteTestConfig.js')).test
+const dbConfig = require('./testDatabaseConfig')
 
 const models = getModels({dbConfig})
 const sequelize = models.sequelize // sequelize is the instance of the db
@@ -89,10 +89,19 @@ exports.migrateDatabase = async () =>
 /**
  * Seeds the database with mockup data
  */
-exports.seedDatabase = async () =>
-  umzugSeeders.up({
+exports.seedDatabase = async () => {
+  await umzugSeeders.up({
     migrations: seederFiles,
   })
+  // The seeders give explicit ids: PostgreSQL sequences must start after them.
+  if (sequelize.getDialect() === 'postgres') {
+    for (const table of ['webhook', 'header', 'eventType']) {
+      await sequelize.query(
+        `SELECT setval(pg_get_serial_sequence('"${table}"', 'id'), (SELECT MAX(id) FROM "${table}"))`
+      )
+    }
+  }
+}
 
 /**
  * Deletes all the tables
@@ -126,7 +135,14 @@ const middlewareContext = async (req, res, next) => {
   next()
 }
 
-exports.getNewServer = async (sequelizeInstance) => {
+exports.dbConfig = dbConfig
+
+/**
+ * Starts the test server on PORT.
+ * @param sequelizeInstance Optional Sequelize instance to give instead of dbConfig.
+ * @param options Optional extra options of getApolloServer (hooks, gsgParams...).
+ */
+exports.getNewServer = async (sequelizeInstance, options = {}) => {
   const app = express()
   const httpServer = http.createServer(
     {
@@ -146,18 +162,13 @@ exports.getNewServer = async (sequelizeInstance) => {
   })
   const pubSubInstance = new PubSub()
 
-  const server = sequelizeInstance ? await getApolloServer({
-    sequelizeInstance,
+  const server = await getApolloServer({
+    ...(sequelizeInstance ? { sequelizeInstance } : { dbConfig }),
     getMetadataFromContext,
     pubSubInstance,
     wsServer,
     apolloServerOptions: {},
-  }): await getApolloServer({
-    dbConfig,
-    getMetadataFromContext,
-    pubSubInstance,
-    wsServer,
-    apolloServerOptions: {},
+    ...options,
   })
 
   await server.start()

@@ -27,6 +27,7 @@
   "devDependencies": {
     "@apollo/client": "^3.7.3",
     "@apollo/server": "^4.1.1",
+    "@teamstarter/graphql-sequelize-generator": "9.6.1",
     "@types/cors": "^2.8.13",
     "@types/graphql": "^14.5.0",
     "@types/node-fetch": "^2.5.4",
@@ -34,34 +35,35 @@
     "@types/spdy": "^3.4.4",
     "express": "^4.18.2",
     "graphql-relay": "^0.10.0",
-    "@teamstarter/graphql-sequelize-generator": "9.6.1",
+    "graphql-sequelize": "^9.4.0",
     "jest": "^27.0.4",
+    "pg": "^8.23.1",
     "pm2": "^5.1.0",
     "prettier": "^2.7.1",
     "prettier-eslint": "^v13.0.0",
     "prettier-tslint": "^0.4.2",
+    "sequelize": "^6.3.5",
     "spdy": "^4.0.2",
     "sqlite3": "^5.1.4",
     "standard-version": "^9.3.0",
     "supertest": "^6.2.2",
     "tslint-config-prettier": "^1.18.0",
     "tslint-plugin-prettier": "^2.3.0",
-    "typescript": "^4.8.4",
-    "sequelize": "^6.3.5",
-    "graphql-sequelize": "^9.4.0"
+    "typescript": "^4.8.4"
   },
   "peerDependencies": {
     "@apollo/client": "^3.7.3",
     "@apollo/server": "^4.1.1",
+    "@teamstarter/graphql-sequelize-generator": "9.0.1",
     "graphql": "^16.6.0",
     "graphql-relay": "^0.10.0",
-    "@teamstarter/graphql-sequelize-generator": "9.0.1",
     "graphql-sequelize": "^9.4.0",
     "sequelize": "^6.3.5"
   },
   "scripts": {
     "build": "tsc --lib es2019,dom --esModuleInterop --outDir ./lib ./src/**/*.ts ./src/*.ts",
     "test": "yarn build && PORT=3332 jest --runInBand --ci --forceExit --verbose",
+    "test:postgres": "GWH_TEST_DIALECT=postgres yarn test",
     "start": "node ./tests/server.js",
     "gwh": "node ./lib/gwh.js",
     "release": "standard-version"

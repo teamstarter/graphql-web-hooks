@@ -9,4 +9,4 @@ Object {
 }
 `;
 
-exports[`Test header endpoint Cannot create header without right securityMetadata 1`] = `"Wrong securityMetadata"`;
+exports[`Test header endpoint Cannot create header without right securityMetadata 1`] = `"webhook not found."`;

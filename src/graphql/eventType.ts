@@ -3,23 +3,20 @@ import type {
   ModelDeclarationType,
   SequelizeModels,
 } from '@teamstarter/graphql-sequelize-generator/src/types/types'
+import { Scope } from './scope'
+import webhookChildConfiguration from './webhookChild'
 
-export default function WebhookConfiguration(
+export default function EventTypeConfiguration(
   graphqlTypes: InAndOutTypes,
-  models: SequelizeModels
+  models: SequelizeModels,
+  scope: Scope,
+  hooks: unknown
 ): ModelDeclarationType<any> {
-  return {
-    model: models.eventType,
+  return webhookChildConfiguration({
+    modelName: 'eventType',
+    models,
+    scope,
+    hooks,
     actions: ['list', 'update', 'create', 'delete'],
-    list: {
-      beforeList: ({ findOptions }) => {
-        return findOptions
-      },
-    },
-    create: {
-      beforeCreate: ({ args }) => {
-        return args.eventType
-      },
-    },
-  }
+  })
 }
