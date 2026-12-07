@@ -19,10 +19,13 @@ export type GetMetadataFromContext = (context: any) => any
  * goes through this object, so that they all follow the same rule.
  */
 export type Scope = {
-  /** The securityMetadata of the request (`null` when the host gives none). */
-  metadata(context: any): any
+  /**
+   * The securityMetadata of the request (`null` when the host gives none).
+   * getMetadataFromContext may be async.
+   */
+  metadata(context: any): Promise<any>
   /** The `where` that selects the webhooks of the scope. */
-  where(context: any): WhereOptions
+  where(context: any): Promise<WhereOptions>
   /** The webhook with this id if it is in the scope, otherwise `null`. */
   findWebhook(
     context: any,
@@ -38,8 +41,6 @@ export type Scope = {
     id: unknown,
     options?: { paranoid?: boolean; transaction?: any }
   ): Promise<any>
-  /** The ids of the webhooks of the scope. */
-  webhookIds(context: any, options?: { transaction?: any }): Promise<number[]>
   /**
    * Restricts a `where` on a model that has a `webhookId` (header, eventType,
    * webhookDelivery) to the rows whose webhook is in the scope.
@@ -66,19 +67,19 @@ export default function createScope(
   models: any,
   getMetadataFromContext: GetMetadataFromContext
 ): Scope {
-  const metadata = (context: any) => {
+  const metadata = async (context: any) => {
     if (typeof getMetadataFromContext !== 'function') {
       throw new Error(
         'graphql-web-hook: getMetadataFromContext must be a function that returns the securityMetadata of the request.'
       )
     }
-    const value = getMetadataFromContext(context)
+    const value = await getMetadataFromContext(context)
     // Sequelize refuses `undefined` in a where: no metadata means no webhook.
     return value === undefined ? null : value
   }
 
-  const where = (context: any): WhereOptions => ({
-    securityMetadata: metadata(context),
+  const where = async (context: any): Promise<WhereOptions> => ({
+    securityMetadata: await metadata(context),
   })
 
   const findWebhook: Scope['findWebhook'] = async (
@@ -90,7 +91,7 @@ export default function createScope(
       return null
     }
     return models.webhook.findOne({
-      where: { [Op.and]: [{ id }, where(context)] },
+      where: { [Op.and]: [{ id }, await where(context)] },
       ...options,
     })
   }
@@ -103,20 +104,35 @@ export default function createScope(
     return webhook
   }
 
-  const webhookIds: Scope['webhookIds'] = async (context, options = {}) => {
-    const webhooks = await models.webhook.findAll({
-      where: where(context),
-      attributes: ['id'],
-      ...options,
-    })
-    return webhooks.map((webhook: any) => webhook.id)
+  /**
+   * `webhookId IN (SELECT id FROM webhook WHERE <scope>)`: the database
+   * filters the rows, without a list of ids that grows with the scope.
+   */
+  const webhookIdsSubquery = async (context: any) => {
+    const Webhook = models.webhook
+    const scopeWhere: WhereOptions = await where(context)
+    const sql: string = models.sequelize
+      .getQueryInterface()
+      .queryGenerator.selectQuery(
+        Webhook.getTableName(),
+        {
+          attributes: ['id'],
+          where: Webhook.options.paranoid
+            ? { [Op.and]: [scopeWhere, { deletedAt: null }] }
+            : scopeWhere,
+        },
+        Webhook
+      )
+    return models.sequelize.literal(`(${sql.replace(/;\s*$/, '')})`)
   }
 
   const restrictToScope: Scope['restrictToScope'] = async (
     currentWhere,
     context
   ) => {
-    const scoped = { webhookId: { [Op.in]: await webhookIds(context) } }
+    const scoped = {
+      webhookId: { [Op.in]: await webhookIdsSubquery(context) },
+    }
     if (!currentWhere) {
       return scoped
     }
@@ -128,7 +144,6 @@ export default function createScope(
     where,
     findWebhook,
     getWebhook,
-    webhookIds,
     restrictToScope,
   }
 }

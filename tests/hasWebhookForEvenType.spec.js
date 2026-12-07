@@ -84,6 +84,15 @@ describe('Test hasWebhookForEvenType function', () => {
     expect(result).toBe(true)
   })
 
+  it('is false when the context has no metadata', async () => {
+    const result = await hasWebhookForEvenType(() => undefined)({
+      eventType: 'publish',
+      context: {},
+    })
+
+    expect(result).toBe(false)
+  })
+
   it('there is 2 webhooks called for one user ', async () => {
     const webhookForEvenType = hasWebhookForEvenType((context) => context)
 

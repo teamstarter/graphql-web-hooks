@@ -225,19 +225,23 @@ export default function createWebhookService(options: WebhookServiceOptions) {
     await Webhook.increment('consecutiveFailures', {
       where: { id: webhook.id },
     })
-    await webhook.reload()
-    if (webhook.state === 'paused') {
+    // Read again: the webhook may have been paused, or deleted, meanwhile.
+    const current = await Webhook.findByPk(webhook.id)
+    if (!current || current.state === 'paused') {
       return
     }
-    if (webhook.consecutiveFailures >= config.pauseAfterFailures) {
+    if (current.consecutiveFailures >= config.pauseAfterFailures) {
       const [paused] = await Webhook.update(
         { state: 'paused', pausedAt: now },
         { where: { id: webhook.id, state: { [Op.ne]: 'paused' } } }
       )
       if (paused && config.onWebhookPaused) {
-        await webhook.reload()
+        const pausedWebhook = (await Webhook.findByPk(webhook.id)) || current
         try {
-          await config.onWebhookPaused({ webhook, lastDelivery: delivery })
+          await config.onWebhookPaused({
+            webhook: pausedWebhook,
+            lastDelivery: delivery,
+          })
         } catch (error) {
           console.error('[graphql-web-hook] onWebhookPaused failed', error)
         }
@@ -376,36 +380,48 @@ export default function createWebhookService(options: WebhookServiceOptions) {
     })
 
     const results = await Promise.all(
-      due.map(async (delivery: any) => {
-        const [claimed] = await Delivery.update(
-          { nextAttemptAt: leaseUntil(now) },
-          {
-            where: {
-              id: delivery.id,
-              status: 'pending',
-              nextAttemptAt: delivery.nextAttemptAt,
-            },
-          }
-        )
-        if (!claimed) {
+      due.map((delivery: any) =>
+        retryOne(delivery).catch((error: any) => {
+          // One delivery that cannot be recorded does not stop the others: it
+          // is due again once its lease is over.
+          console.error(
+            `[graphql-web-hook] the retry of delivery ${delivery.id} failed`,
+            error
+          )
           return null
-        }
-        await delivery.reload()
-        const webhook = await Webhook.findByPk(delivery.webhookId)
-        if (!webhook || webhook.state === 'paused') {
-          await delivery.update({
-            status: 'failed',
-            nextAttemptAt: null,
-            error: webhook
-              ? 'The webhook is paused.'
-              : 'The webhook was deleted.',
-          })
-          return toResult(delivery)
-        }
-        return attempt(webhook, delivery, { retry: true, now })
-      })
+        })
+      )
     )
     return results.filter((result): result is DeliveryResult => !!result)
+
+    async function retryOne(delivery: any): Promise<DeliveryResult | null> {
+      const [claimed] = await Delivery.update(
+        { nextAttemptAt: leaseUntil(now) },
+        {
+          where: {
+            id: delivery.id,
+            status: 'pending',
+            nextAttemptAt: delivery.nextAttemptAt,
+          },
+        }
+      )
+      if (!claimed) {
+        return null
+      }
+      await delivery.reload()
+      const webhook = await Webhook.findByPk(delivery.webhookId)
+      if (!webhook || webhook.state === 'paused') {
+        await delivery.update({
+          status: 'failed',
+          nextAttemptAt: null,
+          error: webhook
+            ? 'The webhook is paused.'
+            : 'The webhook was deleted.',
+        })
+        return toResult(delivery)
+      }
+      return attempt(webhook, delivery, { retry: true, now })
+    }
   }
 
   /**

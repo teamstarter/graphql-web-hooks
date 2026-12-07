@@ -176,6 +176,110 @@ describe('webhookSave', () => {
     expect(result.data.webhookSave.webhook.name).toBe('From hook')
     expect(after).toHaveBeenCalledTimes(1)
   })
+
+  it('calls the header and eventType hooks too', async () => {
+    const calls = []
+    const record = (name) => async (params) => {
+      calls.push(name)
+      if (name === 'header.create.before') {
+        return { ...params.args.header, value: 'From hook' }
+      }
+    }
+    const server = await startServer({
+      hooks: {
+        header: {
+          create: {
+            before: record('header.create.before'),
+            after: record('header.create.after'),
+          },
+          update: { before: record('header.update.before') },
+          delete: {
+            before: record('header.delete.before'),
+            after: record('header.delete.after'),
+          },
+        },
+        eventType: {
+          create: { before: record('eventType.create.before') },
+          delete: { before: record('eventType.delete.before') },
+        },
+      },
+    })
+
+    // Webhook 1 has the headers 1 and 2: 1 is kept, 2 is deleted, one is added.
+    const result = await executeAs(server, 1, save, {
+      webhook: {
+        id: 1,
+        headers: [
+          { id: 1, key: 'header-key-1' },
+          { key: 'X-New', value: 'v' },
+        ],
+        eventTypes: ['order.paid'],
+      },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        'header.update.before',
+        'header.create.before',
+        'header.create.after',
+        'header.delete.before',
+        'header.delete.after',
+        'eventType.create.before',
+        'eventType.delete.before',
+      ])
+    )
+    expect(result.data.webhookSave.webhook.headers).toEqual([
+      { id: 1, key: 'header-key-1', value: 'header-value-1' },
+      expect.objectContaining({ key: 'X-New', value: 'From hook' }),
+    ])
+  })
+
+  it('writes nothing when a header or eventType hook refuses', async () => {
+    const server = await startServer({
+      hooks: {
+        eventType: {
+          create: {
+            before: ({ args }) => {
+              if (args.eventType.type === 'all') {
+                throw new Error('The event type all is not allowed.')
+              }
+            },
+          },
+        },
+      },
+    })
+
+    const result = await executeAs(server, 1, save, {
+      webhook: {
+        url: receiver.url('/ok'),
+        name: 'Refused',
+        eventTypes: ['all'],
+      },
+    })
+
+    expect(messages(result)).toEqual(['The event type all is not allowed.'])
+    expect(await models.webhook.count({ where: { name: 'Refused' } })).toBe(0)
+  })
+
+  it('updates the webhook whose id the update hook returns', async () => {
+    const server = await startServer({
+      hooks: {
+        webhook: {
+          // The host maps a public id to the database id.
+          update: { before: ({ args }) => ({ ...args.webhook, id: 3 }) },
+        },
+      },
+    })
+
+    const result = await executeAs(server, 1, save, {
+      webhook: { id: 999, name: 'Mapped' },
+    })
+
+    expect(result.errors).toBeUndefined()
+    expect(result.data.webhookSave.webhook.id).toBe(3)
+    expect((await models.webhook.findByPk(3)).name).toBe('Mapped')
+  })
 })
 
 describe('URL options of the server', () => {

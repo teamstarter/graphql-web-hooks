@@ -14,6 +14,11 @@ import { GetMetadataFromContext } from './scope';
  *   default ones, passed as they are to generateApolloServer. A host protects
  *   the server with its own Apollo plugin through
  *   `gsgParams.apolloServerOptions.plugins`.
+ * @param apolloServerOptions Options of the ApolloServer. When
+ *   gsgParams.apolloServerOptions is given too, both are used: its keys win,
+ *   and the plugins of both are kept.
+ * @param pubSubInstance, wsServer, useServerOptions The subscriptions of GSG,
+ *   also accepted in gsgParams.
  * @param requireHttps Only accept `https://` webhook URLs. Default false.
  * @param blockPrivateAddresses Refuse webhook URLs that resolve to a private,
  *   loopback, link-local or metadata address. Default false.
@@ -23,7 +28,7 @@ import { GetMetadataFromContext } from './scope';
  *   webhookSendTest and the resend mutations, so that they send like the
  *   host does. Without it, a service with the default options is used.
  */
-export default function getApolloServer({ dbConfig, sequelizeInstance, gsgParams, customMutations, getMetadataFromContext, apolloServerOptions, hooks, requireHttps, blockPrivateAddresses, maskHeaderValues, webhookService, }: {
+export default function getApolloServer({ dbConfig, sequelizeInstance, gsgParams, customMutations, getMetadataFromContext, apolloServerOptions, hooks, requireHttps, blockPrivateAddresses, maskHeaderValues, webhookService, pubSubInstance, wsServer, useServerOptions, }: {
     dbConfig?: any;
     sequelizeInstance?: any;
     gsgParams?: any;
@@ -35,5 +40,8 @@ export default function getApolloServer({ dbConfig, sequelizeInstance, gsgParams
     blockPrivateAddresses?: boolean;
     maskHeaderValues?: boolean;
     webhookService?: WebhookService;
+    pubSubInstance?: any;
+    wsServer?: any;
+    useServerOptions?: any;
     [option: string]: any;
 }): Promise<import("@apollo/server").ApolloServer<import("@apollo/server").BaseContext>>;

@@ -26,6 +26,11 @@ import { deliveryMutations, webhookMutations } from './webhookMutations'
  *   default ones, passed as they are to generateApolloServer. A host protects
  *   the server with its own Apollo plugin through
  *   `gsgParams.apolloServerOptions.plugins`.
+ * @param apolloServerOptions Options of the ApolloServer. When
+ *   gsgParams.apolloServerOptions is given too, both are used: its keys win,
+ *   and the plugins of both are kept.
+ * @param pubSubInstance, wsServer, useServerOptions The subscriptions of GSG,
+ *   also accepted in gsgParams.
  * @param requireHttps Only accept `https://` webhook URLs. Default false.
  * @param blockPrivateAddresses Refuse webhook URLs that resolve to a private,
  *   loopback, link-local or metadata address. Default false.
@@ -47,6 +52,9 @@ export default async function getApolloServer({
   blockPrivateAddresses,
   maskHeaderValues = false,
   webhookService,
+  pubSubInstance,
+  wsServer,
+  useServerOptions,
 }: {
   dbConfig?: any
   sequelizeInstance?: any
@@ -59,6 +67,9 @@ export default async function getApolloServer({
   blockPrivateAddresses?: boolean
   maskHeaderValues?: boolean
   webhookService?: WebhookService
+  pubSubInstance?: any
+  wsServer?: any
+  useServerOptions?: any
   [option: string]: any
 }) {
   warnAboutHooks(hooks)
@@ -105,24 +116,27 @@ export default async function getApolloServer({
     ),
   }
 
+  const gsgApolloServerOptions = gsgParams && gsgParams.apolloServerOptions
+  const plugins = [
+    ...((apolloServerOptions && apolloServerOptions.plugins) || []),
+    ...((gsgApolloServerOptions && gsgApolloServerOptions.plugins) || []),
+  ]
   const server = generateApolloServer({
     graphqlSchemaDeclaration,
     types,
     models,
     globalPreCallback: () => {},
-    apolloServerOptions: {
-      playground: true,
-      //context: addDataloaderContext,
-      //   extensions: [
-      //     () => new WebTransactionExtension(),
-      //     () => new ErrorTrackingExtension()
-      //   ],
-      // Be sure to enable tracing
-      tracing: false,
-      ...apolloServerOptions,
-    },
     customMutations,
+    ...(pubSubInstance ? { pubSubInstance } : {}),
+    ...(wsServer ? { wsServer } : {}),
+    ...(useServerOptions ? { useServerOptions } : {}),
+    // gsgParams last, as it is, but the top-level Apollo options are kept.
     ...gsgParams,
+    apolloServerOptions: {
+      ...apolloServerOptions,
+      ...gsgApolloServerOptions,
+      ...(plugins.length ? { plugins } : {}),
+    },
   })
 
   if (maskHeaderValues) {

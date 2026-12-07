@@ -24,6 +24,14 @@ export type SendResult = {
 }
 
 /**
+ * A text the database can store: PostgreSQL refuses the NUL character in a
+ * text column, and a receiver may answer with one.
+ */
+function storable(text: string | null) {
+  return text === null ? null : text.split('\u0000').join('\ufffd')
+}
+
+/**
  * POSTs a body to a URL, with a deadline that covers the whole exchange.
  * Redirects are not followed: a 3xx response is a failure.
  * Never throws: every problem is reported in the result.
@@ -46,6 +54,8 @@ export function sendRequest({
     result: Omit<SendResult, 'durationMs' | 'succeeded'>
   ): SendResult => ({
     ...result,
+    body: storable(result.body),
+    error: storable(result.error),
     durationMs: Date.now() - startedAt,
     succeeded:
       result.status !== null && result.status >= 200 && result.status < 300,
