@@ -2,6 +2,42 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.0.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.3.1...v4.0.0) (2025-04-09)
+
+
+### ⚠ BREAKING CHANGES
+
+* **GSG:** Upgrade to the last version of GSG.
+
+* **GSG:** Upgrade to the last version of GSG. ([f2135c4](https://github.com/teamstarter/graphql-web-hooks/commit/f2135c425a20136f6a5d30f35db136f8bb5e5e66))
+
+### [3.3.1](https://github.com/teamstarter/graphql-web-hooks/compare/v3.3.0...v3.3.1) (2025-03-26)
+
+
+### Bug Fixes
+
+* **hooks:** Made the GWH hooks signatures match the GSG ones. ([582c386](https://github.com/teamstarter/graphql-web-hooks/commit/582c3868d791218dd6113cee117ad794ba17e2a5))
+
+## [3.3.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.2.0...v3.3.0) (2025-03-26)
+
+
+### Features
+
+* **hooks:** Update hooks to the new GSG Signature. ([a08a468](https://github.com/teamstarter/graphql-web-hooks/commit/a08a46819b218d560ccec79d8f39630ae0b46753))
+
+## [3.2.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.1.2...v3.2.0) (2025-03-24)
+
+
+### Features
+
+* **GSG:** Updgrate to GSG 9.0.1 ([0bb4723](https://github.com/teamstarter/graphql-web-hooks/commit/0bb472399ff94d08827f29f164da96712fcbbcf3))
+* **SequelizeGeneratorPackage:** package updated ([4c39b7d](https://github.com/teamstarter/graphql-web-hooks/commit/4c39b7d420e1f53476f60bc201238a08bd0f2313))
+
+
+### Bug Fixes
+
+* **events:** "callWebhook" function and Add "hasWebhookForEvenType" function ([5e4a278](https://github.com/teamstarter/graphql-web-hooks/commit/5e4a27812a212b45262a490f49d64ec9967b8c65))
+
 ### [3.1.2](https://github.com/teamstarter/graphql-web-hooks/compare/v3.1.1...v3.1.2) (2024-06-04)
 
 

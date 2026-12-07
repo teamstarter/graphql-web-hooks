@@ -978,10 +978,10 @@
   dependencies:
     "@sinonjs/commons" "^1.7.0"
 
-"@teamstarter/graphql-sequelize-generator@9.0.1":
-  version "9.0.1"
-  resolved "https://registry.yarnpkg.com/@teamstarter/graphql-sequelize-generator/-/graphql-sequelize-generator-9.0.1.tgz#f2d98eebc232d8bb70fd458164ebbd589f266178"
-  integrity sha512-bvsoBKIIMrF7CNrD2T0hZ5K1GywcXibpCms1ssv9TLQ182R6FVKcSGjNDo+e2zc/J9I8m3hF2R9N9Nj75dXFGw==
+"@teamstarter/graphql-sequelize-generator@9.6.1":
+  version "9.6.1"
+  resolved "https://registry.yarnpkg.com/@teamstarter/graphql-sequelize-generator/-/graphql-sequelize-generator-9.6.1.tgz#423aaa9b1db39ef3be5e55d7b7ecc174c877893a"
+  integrity sha512-10uoPWEDkggL+p9t+GJWbV3QxuLerPs+Xg1pnrCibCRAu3iZHlTmdb060Jpd9oYmjhkK4j93rUv4IAB28uySDw==
   dependencies:
     "@apollo/server" "^4.1.1"
     "@graphql-tools/schema" "^9.0.10"
