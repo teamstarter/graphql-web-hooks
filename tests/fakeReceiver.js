@@ -3,7 +3,8 @@ const http = require('http')
 /**
  * A local HTTP server that plays the receiver of the webhooks.
  * Paths: /ok (200), /unauthorized (401), /error (500), /slow (answers after
- * 2 s), /big (200 with a 5 KB body), /redirect (302 to /ok).
+ * 2 s), /big (200 with a 5 KB body), /redirect (302 to /ok), /nul (200 with
+ * a NUL character in the body).
  * Every request is recorded with its headers and raw body.
  */
 async function startFakeReceiver() {
@@ -36,6 +37,10 @@ async function startFakeReceiver() {
         case '/big':
           res.writeHead(200)
           res.end('x'.repeat(5000))
+          return
+        case '/nul':
+          res.writeHead(200)
+          res.end('a\u0000b')
           return
         case '/redirect':
           res.writeHead(302, { Location: '/ok' })

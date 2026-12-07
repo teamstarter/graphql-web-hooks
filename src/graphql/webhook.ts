@@ -66,9 +66,10 @@ export default function WebhookConfiguration(
           { findOptions, args, context, info },
           findOptions
         )
+        const scopeWhere = await scope.where(context)
         options.where = isEmptyWhere(options.where)
-          ? scope.where(context)
-          : { [Op.and]: [options.where, scope.where(context)] }
+          ? scopeWhere
+          : { [Op.and]: [options.where, scopeWhere] }
         return options
       },
       afterList: async ({ result, args, context, info }) => {
@@ -86,7 +87,7 @@ export default function WebhookConfiguration(
         // The scope and the state of a webhook never come from its input.
         args.webhook = {
           ...withoutSystemFields(attributes),
-          securityMetadata: scope.metadata(context),
+          securityMetadata: await scope.metadata(context),
         }
         await validateWebhookUrl(args.webhook.url, urlOptions)
         return args.webhook
@@ -146,7 +147,7 @@ export default function WebhookConfiguration(
           { where, source, args, context, info },
           where
         )
-        return { [Op.and]: [hookWhere, scope.where(context)] } as any
+        return { [Op.and]: [hookWhere, await scope.where(context)] } as any
       },
       afterDelete: async ({ deletedEntity, source, args, context, info }) => {
         await runAfter(hook.delete.after, {

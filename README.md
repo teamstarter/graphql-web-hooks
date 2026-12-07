@@ -152,25 +152,26 @@ await webhooks.deliver({ eventType: 'project.published', context, data })
 
 `getApolloServer(options)` returns a promise of an `ApolloServer`. Every option but `getMetadataFromContext` is optional.
 
-| Option                            | Default                        | Description                                                                                                                                                                                                                                       |
-| --------------------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `getMetadataFromContext(context)` | required                       | The `securityMetadata` of the webhooks a request can reach. See [Scope](#scope).                                                                                                                                                                  |
-| `dbConfig`                        |                                | Sequelize options, or one entry per `NODE_ENV`, as for [`gwh migrate`](#database).                                                                                                                                                                |
-| `sequelizeInstance`               |                                | A Sequelize instance to use instead of `dbConfig`.                                                                                                                                                                                                |
-| `hooks`                           | `{}`                           | Functions called before and after each action. See [Hooks](#hooks).                                                                                                                                                                               |
-| `gsgParams`                       | `{}`                           | Passed as it is, last, to `generateApolloServer` of GSG: `apolloServerOptions`, `pubSubInstance`, `wsServer`, `useServerOptions`, `globalPreCallback`... See [Protecting the server](#protecting-the-server) and [Subscriptions](#subscriptions). |
-| `apolloServerOptions`             | `{}`                           | Options of `new ApolloServer()`. Replaced as a whole by `gsgParams.apolloServerOptions` when both are given.                                                                                                                                      |
-| `customMutations`                 |                                | Extra mutations, passed to GSG.                                                                                                                                                                                                                   |
-| `requireHttps`                    | `false`                        | Only accept `https://` URLs. See [Webhook URLs](#webhook-urls).                                                                                                                                                                                   |
-| `blockPrivateAddresses`           | `false`                        | Refuse the URLs of private, loopback and link-local addresses. See [Webhook URLs](#webhook-urls).                                                                                                                                                 |
-| `maskHeaderValues`                | `false`                        | Header values are write-only. See [Settings page](#settings-page).                                                                                                                                                                                |
-| `webhookService`                  | a service with default options | The service of `createWebhookService`, used by `webhookSendTest` and the resends, so that they send like your application does.                                                                                                                   |
+| Option                                           | Default                        | Description                                                                                                                                                                                                     |
+| ------------------------------------------------ | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `getMetadataFromContext(context)`                | required                       | The `securityMetadata` of the webhooks a request can reach. It may be async. See [Scope](#scope).                                                                                                               |
+| `dbConfig`                                       |                                | Sequelize options, or one entry per `NODE_ENV`, as for [`gwh migrate`](#database).                                                                                                                              |
+| `sequelizeInstance`                              |                                | A Sequelize instance to use instead of `dbConfig`.                                                                                                                                                              |
+| `hooks`                                          | `{}`                           | Functions called before and after each action. See [Hooks](#hooks).                                                                                                                                             |
+| `gsgParams`                                      | `{}`                           | Passed as it is, last, to `generateApolloServer` of GSG (`apolloServerOptions`, `pubSubInstance`, `wsServer`, `useServerOptions`, `globalPreCallback`...). See [Protecting the server](#protecting-the-server). |
+| `apolloServerOptions`                            | `{}`                           | Options of `new ApolloServer()`. With `gsgParams.apolloServerOptions` too, both are used: the keys of `gsgParams` win, and the plugins of both are kept.                                                        |
+| `pubSubInstance`, `wsServer`, `useServerOptions` |                                | The subscriptions. See [Subscriptions](#subscriptions).                                                                                                                                                         |
+| `customMutations`                                |                                | Extra mutations, passed to GSG.                                                                                                                                                                                 |
+| `requireHttps`                                   | `false`                        | Only accept `https://` URLs. See [Webhook URLs](#webhook-urls).                                                                                                                                                 |
+| `blockPrivateAddresses`                          | `false`                        | Refuse the URLs of private, loopback and link-local addresses. See [Webhook URLs](#webhook-urls).                                                                                                               |
+| `maskHeaderValues`                               | `false`                        | Header values are write-only. See [Settings page](#settings-page).                                                                                                                                              |
+| `webhookService`                                 | a service with default options | The service of `createWebhookService`, used by `webhookSendTest` and the resends, so that they send like your application does.                                                                                 |
 
 The Sequelize models are created once per process, by the first function that needs them (`getApolloServer`, `createWebhookService`, `getModels`...): the database given to the later ones is ignored.
 
 ## Scope
 
-Every webhook has a `securityMetadata` object, computed by the host from the request context with `getMetadataFromContext(context)`. A request only reaches the webhooks whose `securityMetadata` holds every key of the metadata of the request, with the same value:
+Every webhook has a `securityMetadata` object, computed by the host from the request context with `getMetadataFromContext(context)`, which may be async. A request only reaches the webhooks whose `securityMetadata` holds every key of the metadata of the request, with the same value:
 
 - `{ organizationId: 1 }` reaches the webhooks of organization 1;
 - `{ organizationId: null }` reaches the global webhooks;
@@ -204,7 +205,7 @@ const hooks = {
 - A `before` hook may return a new value, which replaces the current one. When it returns nothing, the value is kept.
 - The scope is applied after the `before` hooks: a hook can narrow what a request reaches, never widen it.
 - The `after` hooks receive `createdEntity`, `updatedEntity` (with `previousPropertiesSnapshot`) or `deletedEntity`, or the `result` of the list.
-- `webhookSave` calls the `create` or `update` hooks of `webhook`.
+- `webhookSave` calls the `create` or `update` hooks of `webhook`, and the hooks of the headers and event types it creates, changes or deletes: the `before` hooks in its transaction (one that throws cancels the whole save), the `after` hooks once it is committed. An `update.before` hook of `webhook` may change the id of the webhook to save.
 - An unknown key (for example `webhook.create.afterCreate`) is ignored, with a warning when the server starts.
 
 ## Protecting the server
@@ -240,7 +241,7 @@ const server = await getApolloServer({
 
 ## Subscriptions
 
-GSG publishes the changes of the webhooks when it has a `PubSub` and a WebSocket server, given through `gsgParams`:
+GSG publishes the changes of the webhooks when it has a `PubSub` and a WebSocket server (also accepted in `gsgParams`):
 
 ```js
 const { WebSocketServer } = require('ws')
@@ -250,15 +251,13 @@ const httpServer = http.createServer(app)
 const server = await getApolloServer({
   dbConfig,
   getMetadataFromContext,
-  gsgParams: {
-    pubSubInstance: new PubSub(),
-    wsServer: new WebSocketServer({ server: httpServer, path: '/graphql' }),
-    // The context of a subscription, given to getMetadataFromContext.
-    useServerOptions: {
-      context: async (ctx) => ({
-        user: await authenticateToken(ctx.connectionParams?.authToken),
-      }),
-    },
+  pubSubInstance: new PubSub(),
+  wsServer: new WebSocketServer({ server: httpServer, path: '/graphql' }),
+  // The context of a subscription, given to getMetadataFromContext.
+  useServerOptions: {
+    context: async (ctx) => ({
+      user: await authenticateToken(ctx.connectionParams?.authToken),
+    }),
   },
 })
 ```
@@ -450,7 +449,12 @@ A delivery is claimed before it is sent, so two workers never send it twice. The
 Two options, off by default, of `createWebhookService` and `getApolloServer`:
 
 - `requireHttps`: only `https://` URLs.
-- `blockPrivateAddresses`: refuse the private, loopback, link-local and metadata addresses (127.0.0.0/8, 10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16, 169.254.0.0/16, 0.0.0.0/8, ::1, fc00::/7, fe80::/10, and the IPv4-mapped forms). They are checked when a webhook is saved and on every send, on the address the connection actually uses.
+- `blockPrivateAddresses`: refuse the addresses that are not public:
+
+  - IPv4: 0.0.0.0/8, 10.0.0.0/8, 100.64.0.0/10 (including the Alibaba Cloud metadata), 127.0.0.0/8, 169.254.0.0/16 (including the AWS, GCP and Azure metadata), 172.16.0.0/12, 192.0.0.0/24, 192.0.2.0/24, 192.168.0.0/16, 198.18.0.0/15, 198.51.100.0/24, 203.0.113.0/24, 224.0.0.0/4 and 240.0.0.0/4;
+  - IPv6: ::, ::1, 100::/64, 2001::/32, fc00::/7, fe80::/10, ff00::/8, and the IPv4-mapped, NAT64 and 6to4 forms of the IPv4 addresses above.
+
+  They are checked when a webhook is saved and on every send, on the address the connection actually uses.
 
 A refused URL gives a `WebhookUrlError`, with a `code`: `GWH_HTTPS_REQUIRED`, `GWH_BLOCKED_ADDRESS`, `GWH_INVALID_URL` or `GWH_UNRESOLVED_HOST`.
 

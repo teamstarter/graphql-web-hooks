@@ -9,12 +9,30 @@ const MODELS = [Webhook, Header, EventType, WebhookDelivery]
 let db: any = null
 
 /**
- * In a standard project the configuration is a commited file. But here
- * you can specify it if needed. So we have to expose a getter that caches
- * the models.
- *
- * It must be noted that NJ does not support changing the models configuration
- * once the models are fetched.
+ * The Sequelize instance of a dbConfig: Sequelize options, or one entry per
+ * NODE_ENV like the config of sequelize-cli. An entry with
+ * `use_env_variable` reads the URL of the database from that variable.
+ */
+function createSequelize(dbConfig: any) {
+  const connection =
+    process.env.NODE_ENV && dbConfig[process.env.NODE_ENV] !== undefined
+      ? dbConfig[process.env.NODE_ENV]
+      : dbConfig
+  if (connection.use_env_variable) {
+    const url = process.env[connection.use_env_variable]
+    if (!url) {
+      throw new Error(
+        `graphql-web-hook: the environment variable ${connection.use_env_variable} must hold the URL of the database.`
+      )
+    }
+    return new Sequelize(url, connection)
+  }
+  return new Sequelize(connection)
+}
+
+/**
+ * Builds the models. They are cached only once they are all built: a failed
+ * attempt can be followed by one with a correct configuration.
  */
 function initDb({
   dbConfig,
@@ -23,43 +41,30 @@ function initDb({
   dbConfig: any
   sequelizeInstance: any
 }) {
-  db = {}
-
   if (!dbConfig && !sequelizeInstance) {
     throw new Error('You must provide either a dbConfig or a sequelizeInstance')
   }
+  const sequelize = sequelizeInstance || createSequelize(dbConfig)
 
-  if (
-    dbConfig &&
-    typeof dbConfig.use_env_variable !== 'undefined' &&
-    dbConfig.use_env_variable &&
-    !sequelizeInstance
-  ) {
-    sequelizeInstance = new Sequelize()
-  } else if (!sequelizeInstance) {
-    const connexion =
-      process.env.NODE_ENV &&
-      typeof dbConfig[process.env.NODE_ENV] !== 'undefined'
-        ? dbConfig[process.env.NODE_ENV]
-        : dbConfig
-    sequelizeInstance = new Sequelize(connexion)
-  }
-
+  const models: any = {}
   for (const defineModel of MODELS) {
-    const model = defineModel(sequelizeInstance, DataTypes)
-    db[model.name] = model
+    const model = defineModel(sequelize, DataTypes)
+    models[model.name] = model
   }
-
-  Object.keys(db).forEach(function (modelName) {
-    if (db[modelName].associate) {
-      db[modelName].associate(db)
+  for (const model of Object.values(models) as any[]) {
+    if (model.associate) {
+      model.associate(models)
     }
-  })
-
-  db.sequelize = sequelizeInstance
-  db.Sequelize = Sequelize
+  }
+  models.sequelize = sequelize
+  models.Sequelize = Sequelize
+  return models
 }
 
+/**
+ * The models of the library. They are created once per process, by the first
+ * call: the database given to the later calls is ignored.
+ */
 export default function getModels({
   dbConfig,
   sequelizeInstance,
@@ -68,7 +73,7 @@ export default function getModels({
   sequelizeInstance?: any
 }) {
   if (!db) {
-    initDb({ dbConfig, sequelizeInstance })
+    db = initDb({ dbConfig, sequelizeInstance })
   }
   return db
 }

@@ -10,9 +10,11 @@ import { Event, Header } from './types'
 export default function getCallWebhook(getMetadataFromContext: any) {
   return async function callWebhook({ eventType, context, data }: Event) {
     const models = getModels({ dbConfig: {} })
+    const metadata = await getMetadataFromContext(context)
     const webhooks = await models.webhook.findAll({
       where: {
-        securityMetadata: getMetadataFromContext(context),
+        // No metadata reaches no webhook.
+        securityMetadata: metadata === undefined ? null : metadata,
       },
       include: [
         { model: models.header, as: 'headers' },
@@ -29,7 +31,7 @@ export default function getCallWebhook(getMetadataFromContext: any) {
     // thrown once every webhook was called.
     let firstError: Error | null = null
     for (const webhook of webhooks) {
-      const headers = await webhook.getHeaders()
+      const headers = webhook.headers || []
       const url = webhook.url
       try {
         await postRequest({

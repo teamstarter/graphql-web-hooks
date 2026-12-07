@@ -145,6 +145,27 @@ describe('deliver', () => {
     expect(receiver.requests[0].headers['x-webhook-event']).toBe(EVENT)
   })
 
+  it('stores a response body that holds a NUL character', async () => {
+    await createWebhook({ path: '/nul' })
+
+    const [result] = await service().deliver(event())
+
+    expect(result.succeeded).toBe(true)
+    const delivery = await models.webhookDelivery.findByPk(result.deliveryId)
+    expect(delivery.responseBody).toBe('a\ufffdb')
+  })
+
+  it('does not throw when the webhook is deleted during its last send', async () => {
+    const webhook = await createWebhook({ path: '/slow' })
+    const sending = service({ retryDelaysMs: [] }).deliver(event())
+    await new Promise((resolve) => setTimeout(resolve, 100))
+    await webhook.destroy()
+
+    const [result] = await sending
+
+    expect(result).toMatchObject({ status: 'failed', succeeded: false })
+  })
+
   it('keeps the status and the start of the body of a failed response', async () => {
     await createWebhook({ path: '/unauthorized' })
     await createWebhook({ path: '/error' })
@@ -551,6 +572,17 @@ describe('webhook URLs', () => {
       '::ffff:127.0.0.1',
       '::ffff:7f00:1',
       '::ffff:169.254.169.254',
+      '100.100.100.200',
+      '100.64.0.1',
+      '198.18.0.1',
+      '224.0.0.1',
+      '255.255.255.255',
+      '64:ff9b::a9fe:a9fe',
+      '64:ff9b::127.0.0.1',
+      '2002:7f00:1::',
+      '2002:a9fe:a9fe::1',
+      '2001:0:4136:e378::1',
+      'ff02::1',
     ]) {
       expect([address, isBlockedAddress(address)]).toEqual([address, true])
     }
@@ -559,6 +591,9 @@ describe('webhook URLs', () => {
       '172.32.0.1',
       '1.1.1.1',
       '2606:4700::1111',
+      '100.128.0.1',
+      '64:ff9b::808:808',
+      '2002:808:808::1',
     ]) {
       expect([address, isBlockedAddress(address)]).toEqual([address, false])
     }

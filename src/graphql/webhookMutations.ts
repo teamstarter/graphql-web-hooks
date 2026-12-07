@@ -11,6 +11,7 @@ import {
   GraphQLString,
 } from 'graphql'
 import { argsToFindOptions, JSONType } from 'graphql-sequelize'
+import { Op } from 'sequelize'
 import { rotateSecret } from '../secret'
 import { UrlOptions, validateWebhookUrl } from '../url'
 import { WebhookService } from '../webhookService'
@@ -122,8 +123,28 @@ export function webhookMutations({
     },
   })
 
-  async function saveHeaders(webhook: any, headers: any[], transaction: any) {
+  /**
+   * The request a nested save belongs to. The hooks of the header and
+   * eventType models run like for their own mutations: the `before` hooks in
+   * the transaction (one that throws cancels the save), the `after` hooks once
+   * it is committed.
+   */
+  type SaveCall = {
+    source: any
+    context: any
+    info: any
+    afterCommit: Array<() => Promise<void>>
+  }
+
+  async function saveHeaders(
+    webhook: any,
+    headers: any[],
+    transaction: any,
+    call: SaveCall
+  ) {
     const Header = models.header
+    const headerHook = getModelHooks(hooks, 'header')
+    const { source, context, info } = call
     const existing = await Header.findAll({
       where: { webhookId: webhook.id },
       transaction,
@@ -137,38 +158,115 @@ export function webhookMutations({
           throw notFound('header')
         }
         kept.add(current.id)
-        await current.update(
-          {
-            key: header.key,
-            ...(header.value !== undefined && header.value !== null
-              ? { value: header.value }
-              : {}),
-          },
-          { transaction }
+        let data: any = {
+          id: current.id,
+          key: header.key,
+          ...(header.value !== undefined && header.value !== null
+            ? { value: header.value }
+            : {}),
+        }
+        data = await runBefore(
+          headerHook.update.before,
+          { source, args: { header: data }, context, info },
+          data
+        )
+        const previousPropertiesSnapshot = current.get({ plain: true })
+        await current.update(defined(data, ['key', 'value']), { transaction })
+        call.afterCommit.push(() =>
+          runAfter(headerHook.update.after, {
+            updatedEntity: current,
+            previousPropertiesSnapshot,
+            source,
+            args: { header: data },
+            context,
+            info,
+          })
         )
       } else {
         if (header.value === undefined || header.value === null) {
           throw new Error(`The new header ${header.key} needs a value.`)
         }
-        await Header.create(
-          { key: header.key, value: header.value, webhookId: webhook.id },
+        let data: any = {
+          key: header.key,
+          value: header.value,
+          webhookId: webhook.id,
+        }
+        data = await runBefore(
+          headerHook.create.before,
+          { source, args: { header: data }, context, info },
+          data
+        )
+        const created = await Header.create(
+          { ...defined(data, ['key', 'value']), webhookId: webhook.id },
           { transaction }
+        )
+        call.afterCommit.push(() =>
+          runAfter(headerHook.create.after, {
+            createdEntity: created,
+            source,
+            args: { header: data },
+            context,
+            info,
+          })
         )
       }
     }
     for (const header of existing) {
       if (!kept.has(header.id)) {
-        await header.destroy({ transaction })
+        await destroyChild(
+          Header,
+          headerHook,
+          webhook,
+          header,
+          transaction,
+          call
+        )
       }
+    }
+  }
+
+  /** Deletes a header or an event type of the webhook, with its delete hooks. */
+  async function destroyChild(
+    model: any,
+    childHook: ReturnType<typeof getModelHooks>,
+    webhook: any,
+    row: any,
+    transaction: any,
+    call: SaveCall
+  ) {
+    const { source, context, info } = call
+    const where = await runBefore(
+      childHook.delete.before,
+      { where: { id: row.id }, source, args: { id: row.id }, context, info },
+      { id: row.id } as any
+    )
+    const rows = await model.findAll({
+      where: { [Op.and]: [where, { webhookId: webhook.id }] },
+      transaction,
+    })
+    for (const deletedEntity of rows) {
+      await deletedEntity.destroy({ transaction })
+      call.afterCommit.push(() =>
+        runAfter(childHook.delete.after, {
+          deletedEntity,
+          source,
+          args: { id: row.id },
+          context,
+          info,
+        })
+      )
     }
   }
 
   async function saveEventTypes(
     webhook: any,
     eventTypes: string[],
-    transaction: any
+    transaction: any,
+    call: SaveCall
   ) {
     const EventType = models.eventType
+    const eventTypeHook = getModelHooks(hooks, 'eventType')
+    const { source, context, info } = call
     const wanted = Array.from(new Set(eventTypes))
     const existing = await EventType.findAll({
       where: { webhookId: webhook.id },
@@ -176,13 +274,38 @@ export function webhookMutations({
     })
     for (const eventType of existing) {
       if (!wanted.includes(eventType.type)) {
-        await eventType.destroy({ transaction })
+        await destroyChild(
+          EventType,
+          eventTypeHook,
+          webhook,
+          eventType,
+          transaction,
+          call
+        )
       }
     }
     const present = existing.map((eventType: any) => eventType.type)
     for (const type of wanted) {
       if (!present.includes(type)) {
-        await EventType.create({ type, webhookId: webhook.id }, { transaction })
+        let data: any = { type, webhookId: webhook.id }
+        data = await runBefore(
+          eventTypeHook.create.before,
+          { source, args: { eventType: data }, context, info },
+          data
+        )
+        const created = await EventType.create(
+          { ...defined(data, ['type']), webhookId: webhook.id },
+          { transaction }
+        )
+        call.afterCommit.push(() =>
+          runAfter(eventTypeHook.create.after, {
+            createdEntity: created,
+            source,
+            args: { eventType: data },
+            context,
+            info,
+          })
+        )
       }
     }
   }
@@ -212,6 +335,7 @@ export function webhookMutations({
 
         let secret: string | null = null
         let previousPropertiesSnapshot: any = null
+        const call: SaveCall = { source, context, info, afterCommit: [] }
         const webhook = await models.sequelize.transaction(
           async (transaction: any) => {
             let saved: any
@@ -219,28 +343,36 @@ export function webhookMutations({
               saved = await models.webhook.create(
                 {
                   ...defined(attributes, ['name', 'url']),
-                  securityMetadata: scope.metadata(context),
+                  securityMetadata: await scope.metadata(context),
                 },
                 { transaction }
               )
               secret = saved.getDataValue('secret')
             } else {
-              saved = await scope.getWebhook(context, input.id, { transaction })
+              // The id the update hook returned, if it changed it.
+              const id =
+                attributes.id !== undefined && attributes.id !== null
+                  ? attributes.id
+                  : input.id
+              saved = await scope.getWebhook(context, id, { transaction })
               previousPropertiesSnapshot = { ...saved.get({ plain: true }) }
               await saved.update(defined(attributes, ['name', 'url']), {
                 transaction,
               })
             }
             if (input.headers) {
-              await saveHeaders(saved, input.headers, transaction)
+              await saveHeaders(saved, input.headers, transaction, call)
             }
             if (input.eventTypes) {
-              await saveEventTypes(saved, input.eventTypes, transaction)
+              await saveEventTypes(saved, input.eventTypes, transaction, call)
             }
             return saved
           }
         )
 
+        for (const after of call.afterCommit) {
+          await after()
+        }
         if (isCreation) {
           await runAfter(hook.create.after, {
             createdEntity: webhook,

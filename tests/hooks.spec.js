@@ -318,6 +318,51 @@ describe('unknown hooks', () => {
   })
 })
 
+describe('the options of the server', () => {
+  it('accepts the subscription options at the top level', async () => {
+    const { PubSub } = require('graphql-subscriptions')
+    let schema = null
+    await startServer({
+      pubSubInstance: new PubSub(),
+      apolloServerOptions: {
+        plugins: [{ serverWillStart: (params) => (schema = params.schema) }],
+      },
+    })
+
+    expect(Object.keys(schema.getSubscriptionType().getFields())).toEqual(
+      expect.arrayContaining(['webhookCreated', 'headerUpdated'])
+    )
+  })
+
+  it('keeps the top-level Apollo options next to the ones of gsgParams', async () => {
+    const seen = []
+    const plugin = (name) => ({ serverWillStart: () => seen.push(name) })
+    await startServer({
+      apolloServerOptions: { plugins: [plugin('top level')] },
+      gsgParams: { apolloServerOptions: { plugins: [plugin('gsgParams')] } },
+    })
+
+    expect(seen).toEqual(['top level', 'gsgParams'])
+  })
+
+  it('accepts an async getMetadataFromContext', async () => {
+    const server = await startServer({
+      getMetadataFromContext: async (context) =>
+        getMetadataFromContext(context),
+    })
+
+    const list = await executeAs(server, 1, `query { webhook { id } }`)
+    const created = await executeAs(
+      server,
+      1,
+      `mutation { webhookCreate(webhook: { url: "https://example.com/a" }) { id securityMetadata } }`
+    )
+
+    expect(ids(list.data.webhook)).toEqual([1, 3])
+    expect(created.data.webhookCreate.securityMetadata).toEqual({ userId: 1 })
+  })
+})
+
 describe('an Apollo plugin given through gsgParams', () => {
   it('reaches the schema, and can wrap every root field', async () => {
     let schemaSeen = null

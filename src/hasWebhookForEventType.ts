@@ -9,9 +9,11 @@ import { Event } from './types'
 export default function getHasWebhookForEventType(getMetadataFromContext: any) {
   return async function hasWebhookForEventType({ eventType, context }: Event) {
     const models = getModels({ dbConfig: {} })
+    const metadata = await getMetadataFromContext(context)
     const webhooks = await models.webhook.findAll({
       where: {
-        securityMetadata: getMetadataFromContext(context),
+        // No metadata reaches no webhook.
+        securityMetadata: metadata === undefined ? null : metadata,
       },
       include: [
         {

@@ -14,10 +14,13 @@ export type GetMetadataFromContext = (context: any) => any;
  * goes through this object, so that they all follow the same rule.
  */
 export type Scope = {
-    /** The securityMetadata of the request (`null` when the host gives none). */
-    metadata(context: any): any;
+    /**
+     * The securityMetadata of the request (`null` when the host gives none).
+     * getMetadataFromContext may be async.
+     */
+    metadata(context: any): Promise<any>;
     /** The `where` that selects the webhooks of the scope. */
-    where(context: any): WhereOptions;
+    where(context: any): Promise<WhereOptions>;
     /** The webhook with this id if it is in the scope, otherwise `null`. */
     findWebhook(context: any, id: unknown, options?: {
         paranoid?: boolean;
@@ -31,10 +34,6 @@ export type Scope = {
         paranoid?: boolean;
         transaction?: any;
     }): Promise<any>;
-    /** The ids of the webhooks of the scope. */
-    webhookIds(context: any, options?: {
-        transaction?: any;
-    }): Promise<number[]>;
     /**
      * Restricts a `where` on a model that has a `webhookId` (header, eventType,
      * webhookDelivery) to the rows whose webhook is in the scope.

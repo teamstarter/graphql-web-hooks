@@ -122,4 +122,20 @@ describe('Test callWebhook function', () => {
     ).rejects.toThrow('Error during the request: Error: ECONNREFUSED')
     expect(postRequest.mock.calls.length).toBe(2)
   })
+
+  it('calls nothing when the context has no metadata, or async metadata', async () => {
+    await getCallWebhook(() => undefined)({
+      eventType: 'publish',
+      context: {},
+      data: { key: 'value' },
+    })
+    expect(postRequest.mock.calls.length).toBe(0)
+
+    await getCallWebhook(async (context) => context)({
+      eventType: 'publish',
+      context: { userId: 1 },
+      data: { key: 'value' },
+    })
+    expect(postRequest.mock.calls.length).toBe(2)
+  })
 })
