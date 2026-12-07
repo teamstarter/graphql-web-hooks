@@ -10,6 +10,7 @@ const {
   closeEverything,
   deleteTables,
   resetDatabase,
+  dbConfig,
 } = require('./test-database.js')
 const { removeTimestamps } = require('./tools.js')
 const { getNewClient, callWebhook, getCallWebhook } = require('../lib/index')
@@ -84,7 +85,6 @@ describe('Test server options', () => {
   })
 
   it('Check the server can be initialize with a sequelize connection already connected.', async () => {
-    var dbConfig = require(path.join(__dirname, '/sqliteTestConfig.js')).test
     const sequelize = new Sequelize(dbConfig)
     server = await getNewServer(sequelize)
 
