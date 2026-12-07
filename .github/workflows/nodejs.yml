@@ -1,26 +1,51 @@
 name: Node CI
 
-on: [push]
+on: [push, pull_request]
 
 jobs:
-  build:
+  test:
+    name: Lint, build and test (SQLite)
     runs-on: ubuntu-latest
-
-    strategy:
-      matrix:
-        node-version: [16.19.0]
-
     steps:
-      - uses: actions/checkout@v1
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v1
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node-version }}
-      - name: yarn install, build and test
-        run: |
-          yarn install
-          yarn build
-          yarn test
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn lint
+      - run: yarn format:check
+      - run: yarn build
+      - name: The committed lib/ matches the sources
+        run: git diff --exit-code -- lib
+      - run: yarn test
         env:
           NODE_ENV: test
-          CI: true
+
+  test-postgres:
+    name: Test (PostgreSQL)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: gwh_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+      - run: yarn install --frozen-lockfile
+      - run: yarn test:postgres
+        env:
+          NODE_ENV: test
+          GWH_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/gwh_test

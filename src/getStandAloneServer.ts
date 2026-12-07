@@ -1,7 +1,10 @@
-import { getApolloServer } from './../lib/index'
-import cors from 'cors'
-import { json } from 'body-parser'
 import { expressMiddleware } from '@apollo/server/express4'
+import { json } from 'body-parser'
+import cors from 'cors'
+import express from 'express'
+import http from 'http'
+import { WebSocketServer } from 'ws'
+import getApolloServer from './graphql/getApolloServer'
 
 export default async function getStandAloneServer(
   dbConfig: any,
@@ -10,26 +13,13 @@ export default async function getStandAloneServer(
   getMetadataFromContext: any,
   apolloServerOptions: any = {}
 ) {
-  const express = require('express')
-  const http2 = require('http')
-  const { WebSocketServer } = require('ws')
-
   const app = express()
 
-  const httpServer = http2.createServer(
-    {
-      spdy: {
-        plain: true,
-      },
-    },
-    app
-  )
+  const httpServer = http.createServer(app)
 
   const wsServer = new WebSocketServer({
-    // This is the `httpServer` we created in a previous step.
+    // The subscriptions use the same server and path as the queries.
     server: httpServer,
-    // Pass a different path here if app.use
-    // serves expressMiddleware at a different path
     path: '/graphql',
   })
 
@@ -49,9 +39,7 @@ export default async function getStandAloneServer(
   const port = process.env.PORT || 8080
 
   httpServer.listen(port, async () => {
-    console.log(
-      `🚀 http/https/h2 server runs on  http://localhost:${port}/graphql .`
-    )
+    console.log(`🚀 Server ready at http://localhost:${port}/graphql`)
   })
 
   return httpServer

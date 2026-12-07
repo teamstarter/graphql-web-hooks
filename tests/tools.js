@@ -1,5 +1,17 @@
-exports.cleanupTestsEnv = () => {
-  process.env.NO_ASYNC = true
+/**
+ * Runs a GraphQL operation on an Apollo server as the given user, without HTTP.
+ * Returns { data, errors }.
+ */
+exports.executeAs = async (server, userId, query, variables = {}) => {
+  const response = await server.executeOperation(
+    { query, variables },
+    {
+      contextValue: {
+        headers: userId === null ? {} : { userid: String(userId) },
+      },
+    }
+  )
+  return response.body.singleResult
 }
 
 exports.getMetadataFromContext = (context) => {

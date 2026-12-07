@@ -1,11 +1,21 @@
+import { generateSecret } from '../secret'
+
+/** `active`: deliveries succeed. `failing`: the last delivery failed after
+ * its retries. `paused`: the webhook receives nothing until it is resumed. */
+export const WEBHOOK_STATES = ['active', 'failing', 'paused']
+
 export default function Webhook(sequelize: any, DataTypes: any) {
-  var Webhook = sequelize.define(
+  const Webhook = sequelize.define(
     'webhook',
     {
       id: {
         type: DataTypes.INTEGER,
         primaryKey: true,
         autoIncrement: true,
+      },
+      name: {
+        type: DataTypes.STRING,
+        allowNull: true,
       },
       url: {
         type: DataTypes.STRING,
@@ -14,6 +24,36 @@ export default function Webhook(sequelize: any, DataTypes: any) {
       securityMetadata: {
         type: DataTypes.JSON,
         allowNull: false,
+      },
+      state: {
+        type: DataTypes.STRING,
+        allowNull: false,
+        defaultValue: 'active',
+        validate: { isIn: [WEBHOOK_STATES] },
+      },
+      // Signing secret. Never exposed by the GraphQL type: it is only returned
+      // by webhookSave (creation) and webhookSecretRotate.
+      secret: {
+        type: DataTypes.STRING,
+        allowNull: true,
+        defaultValue: generateSecret,
+      },
+      previousSecret: {
+        type: DataTypes.STRING,
+        allowNull: true,
+      },
+      previousSecretExpiresAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
+      },
+      consecutiveFailures: {
+        type: DataTypes.INTEGER,
+        allowNull: false,
+        defaultValue: 0,
+      },
+      pausedAt: {
+        type: DataTypes.DATE,
+        allowNull: true,
       },
     },
     {
@@ -32,6 +72,12 @@ export default function Webhook(sequelize: any, DataTypes: any) {
 
     models.webhook.hasMany(models.eventType, {
       as: 'eventTypes',
+      foreignKey: 'webhookId',
+      sourceKey: 'id',
+    })
+
+    models.webhook.hasMany(models.webhookDelivery, {
+      as: 'deliveries',
       foreignKey: 'webhookId',
       sourceKey: 'id',
     })

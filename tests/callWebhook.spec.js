@@ -1,6 +1,3 @@
-const request = require('supertest')
-const { Op } = require('sequelize')
-
 const {
   migrateDatabase,
   seedDatabase,
@@ -10,7 +7,7 @@ const {
   deleteTables,
   resetDatabase,
 } = require('./test-database.js')
-const { getNewClient, callWebhook, getCallWebhook } = require('../lib/index')
+const { getCallWebhook } = require('../lib/index')
 
 const { postRequest } = require('../lib/tools')
 
@@ -18,9 +15,6 @@ const { postRequest } = require('../lib/tools')
 jest.setTimeout(600000)
 
 let server = null
-const client = getNewClient(
-  `http://localhost:${process.env.PORT || 8080}/graphql`
-)
 
 jest.mock('../lib/tools.js', () => ({
   __esModule: true,
@@ -111,5 +105,37 @@ describe('Test callWebhook function', () => {
     })
     expect(postRequest.mock.calls.length).toBe(2)
     expect(postRequest.mock.calls).toMatchSnapshot()
+  })
+
+  it('calls the next webhooks when one fails, then throws the first error', async () => {
+    const callWebhook = getCallWebhook((context) => context)
+    postRequest
+      .mockRejectedValueOnce(new Error('ECONNREFUSED'))
+      .mockRejectedValueOnce(new Error('ETIMEDOUT'))
+
+    await expect(
+      callWebhook({
+        eventType: 'publish',
+        context: { userId: 1 },
+        data: { key: 'value' },
+      })
+    ).rejects.toThrow('Error during the request: Error: ECONNREFUSED')
+    expect(postRequest.mock.calls.length).toBe(2)
+  })
+
+  it('calls nothing when the context has no metadata, or async metadata', async () => {
+    await getCallWebhook(() => undefined)({
+      eventType: 'publish',
+      context: {},
+      data: { key: 'value' },
+    })
+    expect(postRequest.mock.calls.length).toBe(0)
+
+    await getCallWebhook(async (context) => context)({
+      eventType: 'publish',
+      context: { userId: 1 },
+      data: { key: 'value' },
+    })
+    expect(postRequest.mock.calls.length).toBe(2)
   })
 })

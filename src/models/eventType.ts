@@ -1,5 +1,5 @@
 export default function EventType(sequelize: any, DataTypes: any) {
-  var EventType = sequelize.define(
+  const EventType = sequelize.define(
     'eventType',
     {
       id: {

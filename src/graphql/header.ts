@@ -3,37 +3,24 @@ import type {
   ModelDeclarationType,
   SequelizeModels,
 } from '@teamstarter/graphql-sequelize-generator/src/types/types'
+import { Scope } from './scope'
+import webhookChildConfiguration from './webhookChild'
 
 export default function HeaderConfiguration(
   graphqlTypes: InAndOutTypes,
   models: SequelizeModels,
-  getMetadataFromContext: Function
+  scope: Scope,
+  hooks: unknown,
+  { maskHeaderValues = false }: { maskHeaderValues?: boolean } = {}
 ): ModelDeclarationType<any> {
-  return {
-    model: models.header,
+  return webhookChildConfiguration({
+    modelName: 'header',
+    models,
+    scope,
+    hooks,
     actions: ['create', 'update', 'delete', 'count'],
     subscriptions: ['update', 'delete'],
-    create: {
-      beforeCreate: async ({ args, context }) => {
-        const securityMetadata = getMetadataFromContext(context)
-
-        const webhook = await models.webhook.findOne({
-          where: { id: args.header.webhookId },
-        })
-
-        if (!webhook) {
-          throw new Error('Cannot create header without webhook associate')
-        }
-
-        if (
-          Object.entries(webhook.securityMetadata).toString() ===
-          Object.entries(securityMetadata).toString()
-        ) {
-          return args.header
-        }
-
-        throw new Error('Wrong securityMetadata')
-      },
-    },
-  }
+    // A masked value cannot be read, so cannot be used to filter or sort.
+    hiddenFields: maskHeaderValues ? ['value'] : [],
+  })
 }

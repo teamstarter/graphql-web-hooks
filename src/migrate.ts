@@ -4,17 +4,9 @@ import path from 'path'
 import Umzug from 'umzug'
 
 /**
- * This file handles an im-memory SQLite database used for test purposes.
- * It exports three functions:
- * - migrateDatabase: generates the database from the migrations files
- * - seedDatabase: seeds the database from the seeders files
- * - deleteTables: delete all the tables
- * It also exports sequelize models.
- * - models
- */
-
-/**
- * Seeds the database with mockup data
+ * Runs the migrations of graphql-web-hook (the migrations/ folder of the
+ * package) that are not applied yet. They are recorded in the
+ * gnj_sequelize_meta table. Used by `gwh migrate`.
  */
 export default async (models: SequelizeModels) => {
   const sequelize = models.sequelize // sequelize is the instance of the db
@@ -40,17 +32,15 @@ export default async (models: SequelizeModels) => {
     },
   })
 
-  // Array containing the filenames of the seeders files without extensions, sorted chronologically.
-  const functionFiles = fs
+  // The names of the migration files without their extension, oldest first.
+  const migrationFiles = fs
     .readdirSync(path.join(__dirname, '/../migrations'))
     .sort()
     .map((f: any) => path.basename(f, '.js'))
 
-  const functions = new Umzug(
-    umzugOptions(path.join(__dirname, '/../migrations'))
-  )
+  const umzug = new Umzug(umzugOptions(path.join(__dirname, '/../migrations')))
 
-  await functions.up({
-    migrations: functionFiles,
+  await umzug.up({
+    migrations: migrationFiles,
   })
 }

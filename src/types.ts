@@ -12,7 +12,6 @@ export type Event = {
 export type Webhook = {
   id: number
   url: string
-  eventTypesWhitelist: JSONValue
   securityMetadata: JSONValue
 }
 
