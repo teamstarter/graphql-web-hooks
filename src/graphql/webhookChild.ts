@@ -2,6 +2,7 @@ import type {
   ModelDeclarationType,
   SequelizeModels,
 } from '@teamstarter/graphql-sequelize-generator/src/types/types'
+import { refuseHiddenFields } from './guards'
 import { getModelHooks, runAfter, runBefore } from './hooks'
 import { notFound, Scope } from './scope'
 
@@ -18,6 +19,7 @@ export default function webhookChildConfiguration({
   hooks,
   actions,
   subscriptions = [],
+  hiddenFields = [],
 }: {
   modelName: 'header' | 'eventType'
   models: SequelizeModels
@@ -25,6 +27,8 @@ export default function webhookChildConfiguration({
   hooks: unknown
   actions: ModelDeclarationType<any>['actions']
   subscriptions?: ModelDeclarationType<any>['subscriptions']
+  /** Fields that cannot be read, so cannot be used to filter or sort. */
+  hiddenFields?: string[]
 }): ModelDeclarationType<any> {
   const model = models[modelName]
   const hook = getModelHooks(hooks, modelName)
@@ -49,6 +53,7 @@ export default function webhookChildConfiguration({
       // Also used by the count, and by the webhook.headers and
       // webhook.eventTypes associations.
       beforeList: async ({ findOptions, args, context, info }) => {
+        refuseHiddenFields(modelName, args, hiddenFields)
         const options = await runBefore(
           hook.list.before,
           { findOptions, args, context, info },
