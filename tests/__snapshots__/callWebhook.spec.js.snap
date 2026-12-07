@@ -10,7 +10,7 @@ Object {
     "header-key-1": "header-value-1",
     "header-key-2": "header-value-2",
   },
-  "url": "https://www.google.com",
+  "url": "https://example.com/webhook",
 }
 `;
 
@@ -28,7 +28,7 @@ Array [
         "header-key-1": "header-value-1",
         "header-key-2": "header-value-2",
       },
-      "url": "https://www.google.com",
+      "url": "https://example.com/webhook",
     },
   ],
   Array [
@@ -38,7 +38,7 @@ Array [
         "key": "value",
       },
       "headers": Object {},
-      "url": "https://www.google.com",
+      "url": "https://example.com/webhook",
     },
   ],
 ]
@@ -56,7 +56,7 @@ Array [
         "header-key-1": "header-value-1",
         "header-key-2": "header-value-2",
       },
-      "url": "https://www.google.com",
+      "url": "https://example.com/webhook",
     },
   ],
 ]

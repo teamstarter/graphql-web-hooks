@@ -1,7 +1,3 @@
-exports.cleanupTestsEnv = () => {
-  process.env.NO_ASYNC = true
-}
-
 /**
  * Runs a GraphQL operation on an Apollo server as the given user, without HTTP.
  * Returns { data, errors }.

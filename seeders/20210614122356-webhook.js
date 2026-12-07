@@ -12,17 +12,17 @@ module.exports = {
       [
         {
           id: 1,
-          url: 'https://www.google.com',
+          url: 'https://example.com/webhook',
           securityMetadata: '{"userId":1}',
         },
         {
           id: 2,
-          url: 'https://www.google.com',
+          url: 'https://example.com/webhook',
           securityMetadata: '{"userId":2}',
         },
         {
           id: 3,
-          url: 'https://www.google.com',
+          url: 'https://example.com/webhook',
           securityMetadata: '{"userId":1}',
         },
       ].map(timestamp),

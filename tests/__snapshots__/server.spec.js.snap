@@ -14,11 +14,11 @@ Object {
           "value": "header-value-2",
         },
       ],
-      "url": "https://www.google.com",
+      "url": "https://example.com/webhook",
     },
     Object {
       "headers": Array [],
-      "url": "https://www.google.com",
+      "url": "https://example.com/webhook",
     },
   ],
 }

@@ -163,7 +163,7 @@ export async function validateWebhookUrl(
   let parsed: URL
   try {
     parsed = new URL(url)
-  } catch (e) {
+  } catch {
     throw new WebhookUrlError(
       'The URL of the webhook is not a valid URL.',
       'GWH_INVALID_URL'
@@ -199,7 +199,11 @@ export async function validateWebhookUrl(
             )
             return
           }
-          error ? reject(error) : resolve()
+          if (error) {
+            reject(error)
+          } else {
+            resolve()
+          }
         })
       )
     }

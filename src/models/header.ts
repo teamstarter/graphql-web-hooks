@@ -1,5 +1,5 @@
 export default function Header(sequelize: any, DataTypes: any) {
-  var Header = sequelize.define(
+  const Header = sequelize.define(
     'header',
     {
       id: {

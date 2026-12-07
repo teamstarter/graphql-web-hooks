@@ -33,7 +33,6 @@
     "editor.formatOnSave": true
   },
   "editor.codeActionsOnSave": {
-    "source.fixAll.tslint": "explicit",
     "source.fixAll.eslint": "explicit"
   },
   "eslint.validate": [
