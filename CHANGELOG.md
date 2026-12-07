@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.1.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.0.0...v4.1.0) (2026-12-07)
+
+
+### Features
+
+* **TEA-3704:** keep every action in the scope of the request, and await the host hooks ([96b591f](https://github.com/teamstarter/graphql-web-hooks/commit/96b591f038ac8a409645f8d4f668c69f913ff85f))
+* **TEA-3705:** signed deliveries with retries and pause, and the mutations of a settings page ([57d322d](https://github.com/teamstarter/graphql-web-hooks/commit/57d322d50a55a5d5722c71e58ab01b1c9150e264))
+
+
+### Bug Fixes
+
+* **TEA-3707:** fixes of the code review ([04cf3eb](https://github.com/teamstarter/graphql-web-hooks/commit/04cf3eb3009193c8e30f2b29c6ab882271aec4e3))
+
 ## [4.0.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.3.1...v4.0.0) (2025-04-09)
 
 
