@@ -1,6 +1,3 @@
-const request = require('supertest')
-const { Op } = require('sequelize')
-
 const {
   migrateDatabase,
   seedDatabase,
@@ -10,7 +7,7 @@ const {
   deleteTables,
   resetDatabase,
 } = require('./test-database.js')
-const { getNewClient, callWebhook, getCallWebhook } = require('../lib/index')
+const { getCallWebhook } = require('../lib/index')
 
 const { postRequest } = require('../lib/tools')
 
@@ -18,9 +15,6 @@ const { postRequest } = require('../lib/tools')
 jest.setTimeout(600000)
 
 let server = null
-const client = getNewClient(
-  `http://localhost:${process.env.PORT || 8080}/graphql`
-)
 
 jest.mock('../lib/tools.js', () => ({
   __esModule: true,

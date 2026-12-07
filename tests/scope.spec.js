@@ -80,7 +80,7 @@ describe('webhook stays in the scope of its context', () => {
     expect(messages(result)).toEqual(['webhook not found.'])
     expect(messages(unknown)).toEqual(messages(result))
     const webhook = await models.webhook.findByPk(1)
-    expect(webhook.url).toBe('https://www.google.com')
+    expect(webhook.url).toBe('https://example.com/webhook')
   })
 
   it('updates a webhook of the scope', async () => {

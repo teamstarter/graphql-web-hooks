@@ -14,13 +14,13 @@ module.exports = {
           id: 1,
           key: 'header-key-1',
           value: 'header-value-1',
-          webhookId: 1
+          webhookId: 1,
         },
         {
           id: 2,
           key: 'header-key-2',
           value: 'header-value-2',
-          webhookId: 1
+          webhookId: 1,
         },
       ].map(timestamp),
       {}

@@ -7,7 +7,7 @@ export const DELIVERY_STATUSES = ['pending', 'succeeded', 'failed']
  * the receiver gets the same delivery id on each attempt.
  */
 export default function WebhookDelivery(sequelize: any, DataTypes: any) {
-  var WebhookDelivery = sequelize.define(
+  const WebhookDelivery = sequelize.define(
     'webhookDelivery',
     {
       id: {

@@ -37,3 +37,17 @@ export {
   isBlockedAddress,
   WebhookUrlError,
 }
+
+export type {
+  WebhookService,
+  WebhookServiceOptions,
+  DeliveryResult,
+} from './webhookService'
+export type {
+  Hooks,
+  ModelHooks,
+  ActionHooks,
+  HookFunction,
+} from './graphql/hooks'
+export type { GetMetadataFromContext } from './graphql/scope'
+export type { UrlOptions } from './url'

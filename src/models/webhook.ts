@@ -5,7 +5,7 @@ import { generateSecret } from '../secret'
 export const WEBHOOK_STATES = ['active', 'failing', 'paused']
 
 export default function Webhook(sequelize: any, DataTypes: any) {
-  var Webhook = sequelize.define(
+  const Webhook = sequelize.define(
     'webhook',
     {
       id: {

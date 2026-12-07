@@ -1,6 +1,10 @@
-import fs from 'fs'
-import path from 'path'
 import { DataTypes, Sequelize } from 'sequelize'
+import EventType from './eventType'
+import Header from './header'
+import Webhook from './webhook'
+import WebhookDelivery from './webhookDelivery'
+
+const MODELS = [Webhook, Header, EventType, WebhookDelivery]
 
 let db: any = null
 
@@ -19,7 +23,6 @@ function initDb({
   dbConfig: any
   sequelizeInstance: any
 }) {
-  const basename = path.basename(module.filename)
   db = {}
 
   if (!dbConfig && !sequelizeInstance) {
@@ -42,19 +45,10 @@ function initDb({
     sequelizeInstance = new Sequelize(connexion)
   }
 
-  fs.readdirSync(__dirname)
-    .filter(function (file) {
-      return (
-        file.indexOf('.') !== 0 && file !== basename && file.slice(-3) === '.js'
-      )
-    })
-    .forEach(function (file) {
-      const model = require(path.join(__dirname, file)).default(
-        sequelizeInstance,
-        DataTypes
-      )
-      db[model.name] = model
-    })
+  for (const defineModel of MODELS) {
+    const model = defineModel(sequelizeInstance, DataTypes)
+    db[model.name] = model
+  }
 
   Object.keys(db).forEach(function (modelName) {
     if (db[modelName].associate) {

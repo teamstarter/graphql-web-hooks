@@ -140,7 +140,7 @@ describe('webhookSave', () => {
     })
     expect(messages(result)).toEqual(['header not found.'])
     const webhook = await models.webhook.findByPk(1)
-    expect(webhook.url).toBe('https://www.google.com')
+    expect(webhook.url).toBe('https://example.com/webhook')
     expect(await models.eventType.count({ where: { webhookId: 1 } })).toBe(2)
   })
 
@@ -151,7 +151,7 @@ describe('webhookSave', () => {
     })
     expect(messages(result)).toEqual(['webhook not found.'])
     expect((await models.webhook.findByPk(1)).url).toBe(
-      'https://www.google.com'
+      'https://example.com/webhook'
     )
   })
 

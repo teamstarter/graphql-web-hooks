@@ -55,7 +55,7 @@ export function sendRequest({
     let parsed: URL
     try {
       parsed = new URL(url)
-    } catch (e) {
+    } catch {
       resolve(done({ status: null, body: null, error: 'Invalid URL.' }))
       return
     }

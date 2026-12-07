@@ -1,26 +1,15 @@
 const path = require('path')
 const fs = require('fs')
 const Umzug = require('umzug')
-const {
-  GraphQLObjectType,
-  GraphQLString,
-  GraphQLInt,
-  GraphQLList,
-} = require('graphql')
-
 const express = require('express')
-const http = require('spdy')
+const http = require('http')
 const { PubSub } = require('graphql-subscriptions')
 const { WebSocketServer } = require('ws')
 const { expressMiddleware } = require('@apollo/server/express4')
 const cors = require('cors')
 const { json } = require('body-parser')
 
-const {
-  getStandAloneServer,
-  getModels,
-  getApolloServer,
-} = require('./../lib/index')
+const { getModels, getApolloServer } = require('./../lib/index')
 
 const { getMetadataFromContext } = require('./tools')
 const dbConfig = require('./testDatabaseConfig')
@@ -29,13 +18,10 @@ const models = getModels({ dbConfig })
 const sequelize = models.sequelize // sequelize is the instance of the db
 
 /**
- * This file handles an im-memory SQLite database used for test purposes.
- * It exports three functions:
- * - migrateDatabase: generates the database from the migrations files
- * - seedDatabase: seeds the database from the seeders files
- * - deleteTables: delete all the tables
- * It also exports sequelize models.
- * - models
+ * The database of the tests (see ./testDatabaseConfig.js) and their server:
+ * - migrateDatabase, seedDatabase, resetDatabase (both), deleteTables
+ * - models, dbConfig
+ * - getNewServer: starts the test server; closeEverything: stops it.
  */
 
 /**
@@ -131,10 +117,6 @@ exports.closeEverything = async (mainServer, models) => {
   await closeConnections(models)
 }
 
-const middlewareContext = async (req, res, next) => {
-  next()
-}
-
 exports.dbConfig = dbConfig
 
 /**
@@ -144,20 +126,10 @@ exports.dbConfig = dbConfig
  */
 exports.getNewServer = async (sequelizeInstance, options = {}) => {
   const app = express()
-  const httpServer = http.createServer(
-    {
-      spdy: {
-        plain: true,
-      },
-    },
-    app
-  )
+  const httpServer = http.createServer(app)
 
   const wsServer = new WebSocketServer({
-    // This is the `httpServer` we created in a previous step.
     server: httpServer,
-    // Pass a different path here if app.use
-    // serves expressMiddleware at a different path
     path: '/graphql',
   })
   const pubSubInstance = new PubSub()
@@ -185,9 +157,7 @@ exports.getNewServer = async (sequelizeInstance, options = {}) => {
   const port = process.env.PORT || 8080
 
   httpServer.listen(port, async () => {
-    console.log(
-      `🚀 http/https/h2 server runs on  http://localhost:${port}/graphql .`
-    )
+    console.log(`🚀 Server ready at http://localhost:${port}/graphql`)
   })
   return httpServer
 }

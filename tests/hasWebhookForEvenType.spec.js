@@ -1,6 +1,3 @@
-const request = require('supertest')
-const { Op } = require('sequelize')
-
 const {
   migrateDatabase,
   seedDatabase,
@@ -10,15 +7,12 @@ const {
   deleteTables,
   resetDatabase,
 } = require('./test-database.js')
-const { getNewClient, hasWebhookForEvenType } = require('../lib/index')
+const { hasWebhookForEvenType } = require('../lib/index')
 
 // This is the maximum amount of time the band of test can run before timing-out
 jest.setTimeout(600000)
 
 let server = null
-const client = getNewClient(
-  `http://localhost:${process.env.PORT || 8080}/graphql`
-)
 
 jest.mock('../lib/tools.js', () => ({
   __esModule: true,
