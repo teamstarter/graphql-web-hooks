@@ -41,6 +41,7 @@ export {
 export type {
   WebhookService,
   WebhookServiceOptions,
+  DeliveryAttempt,
   DeliveryResult,
 } from './webhookService'
 export type {

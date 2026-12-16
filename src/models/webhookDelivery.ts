@@ -62,6 +62,17 @@ export default function WebhookDelivery(sequelize: any, DataTypes: any) {
         type: DataTypes.DATE,
         allowNull: true,
       },
+      // Every attempt, oldest first: { attempt, at, responseStatus,
+      // durationMs, error }. A row sent before this column existed reads [].
+      attempts: {
+        type: DataTypes.JSON,
+        allowNull: false,
+        defaultValue: [],
+        get(this: any) {
+          const value = this.getDataValue('attempts')
+          return Array.isArray(value) ? value : []
+        },
+      },
       isTest: {
         type: DataTypes.BOOLEAN,
         allowNull: false,
