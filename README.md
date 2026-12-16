@@ -339,12 +339,13 @@ if (
     context,
     data,
   })
-  // One result per webhook: { webhookId, deliveryId, status, succeeded, responseStatus, durationMs, error, attempt, nextAttemptAt }
+  // One result per webhook: { webhookId, deliveryId, status, succeeded, responseStatus, durationMs, error, attempt, nextAttemptAt, attempts }
 }
 ```
 
 - `hasWebhookForEventType` and `deliver` use the same rule, `getScopeFromContext`. A webhook receives the events it is subscribed to, or every event with the `all` event type. A paused webhook receives nothing.
 - A send succeeds on a 2xx response within `timeoutMs`. Redirects are not followed. The status, the first 2 KB of the body and the duration of the response are kept on the delivery.
+- Each attempt (the first send, each retry, a resend, a test send) is also appended to the `attempts` of its delivery, oldest first: `{ attempt, at, responseStatus, durationMs, error }`, where `at` is when the attempt started (ISO 8601). The body is kept for the last attempt only.
 - A failing webhook never stops the others, and `deliver` never throws because of a receiver.
 - The body of the request is `data`, in JSON.
 - The service uses the models of `getApolloServer`. In a process without the server (a worker), give it `dbConfig` or `sequelizeInstance`.
@@ -488,12 +489,12 @@ The TypeScript declarations are included, with the types `WebhookServiceOptions`
 
 ## Data model
 
-| Table             | Columns                                                                                                                                                                                                      |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `webhook`         | `id`, `name`, `url`, `securityMetadata` (JSON), `state` (`active`, `failing` or `paused`), `secret`, `previousSecret`, `previousSecretExpiresAt`, `consecutiveFailures`, `pausedAt`, timestamps, `deletedAt` |
-| `header`          | `id`, `key`, `value`, `webhookId`, timestamps, `deletedAt`                                                                                                                                                   |
-| `eventType`       | `id`, `type`, `webhookId`, timestamps, `deletedAt`                                                                                                                                                           |
-| `webhookDelivery` | `id`, `webhookId`, `eventType`, `payload` (JSON), `status` (`pending`, `succeeded` or `failed`), `responseStatus`, `responseBody`, `error`, `durationMs`, `attempt`, `nextAttemptAt`, `isTest`, timestamps   |
+| Table             | Columns                                                                                                                                                                                                                       |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webhook`         | `id`, `name`, `url`, `securityMetadata` (JSON), `state` (`active`, `failing` or `paused`), `secret`, `previousSecret`, `previousSecretExpiresAt`, `consecutiveFailures`, `pausedAt`, timestamps, `deletedAt`                  |
+| `header`          | `id`, `key`, `value`, `webhookId`, timestamps, `deletedAt`                                                                                                                                                                    |
+| `eventType`       | `id`, `type`, `webhookId`, timestamps, `deletedAt`                                                                                                                                                                            |
+| `webhookDelivery` | `id`, `webhookId`, `eventType`, `payload` (JSON), `status` (`pending`, `succeeded` or `failed`), `responseStatus`, `responseBody`, `error`, `durationMs`, `attempt`, `nextAttemptAt`, `attempts` (JSON), `isTest`, timestamps |
 
 `webhook`, `header` and `eventType` are paranoid: a deleted row keeps its `deletedAt`. The deliveries are kept until you delete them: purge the old ones from your jobs if the table grows too much.
 
@@ -504,11 +505,13 @@ From 4.0 to 4.1:
 - The `securityMetadata` of a webhook comes from `getMetadataFromContext`, never from the input.
 - An update or a delete out of the scope gives `webhook not found.`, like an unknown id. Headers and event types are checked through their webhook on every action.
 - The hooks are awaited, and the value a `before` hook returns replaces the current one.
+- Run `gwh migrate` before you deploy: new columns on `webhook`, and the `webhookDelivery` table.
+- Everything else is optional: `createWebhookService`, the settings page, the URL and header options. `getCallWebhook` keeps working as before.
 
 From 4.1 to 4.2:
 
-- Run `gwh migrate` before you deploy: new columns on `webhook`, and the `webhookDelivery` table.
-- Everything else is optional: `createWebhookService`, the settings page, the URL and header options. `getCallWebhook` keeps working as before.
+- Run `gwh migrate` before you deploy: the `attempts` column on `webhookDelivery`. The deliveries sent before read `attempts: []`.
+- Nothing is removed: `DeliveryResult` and the GraphQL type of `webhookDelivery` gain `attempts`.
 
 ## Development
 
