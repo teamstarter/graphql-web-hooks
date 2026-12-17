@@ -359,7 +359,7 @@ describe('sending from the settings page', () => {
 
   const sendTest = `mutation webhookSendTest($webhookId: Int!, $eventType: String!, $data: SequelizeJSON) {
     webhookSendTest(webhookId: $webhookId, eventType: $eventType, data: $data) {
-      id status responseStatus responseBody isTest attempt
+      id status responseStatus responseBody isTest attempt attempts
     }
   }`
 
@@ -379,6 +379,15 @@ describe('sending from the settings page', () => {
       isTest: true,
       attempt: 1,
     })
+    const [testAttempt] = result.data.webhookSendTest.attempts
+    expect(result.data.webhookSendTest.attempts).toHaveLength(1)
+    expect(testAttempt).toMatchObject({
+      attempt: 1,
+      responseStatus: 500,
+      error: null,
+    })
+    expect(Number.isNaN(Date.parse(testAttempt.at))).toBe(false)
+    expect(testAttempt).not.toHaveProperty('responseBody')
     await failing.reload()
     expect(failing.state).toBe('active')
     expect(failing.consecutiveFailures).toBe(0)
@@ -509,13 +518,14 @@ describe('sending from the settings page', () => {
     const resent = await executeAs(
       server,
       1,
-      `mutation { webhookDeliveryResend(id: ${delivery.id}) { id status payload } }`
+      `mutation { webhookDeliveryResend(id: ${delivery.id}) { id status payload attempts } }`
     )
     expect(resent.errors).toBeUndefined()
     expect(resent.data.webhookDeliveryResend.id).not.toBe(delivery.id)
     expect(resent.data.webhookDeliveryResend).toMatchObject({
       status: 'succeeded',
       payload: { n: 1 },
+      attempts: [{ attempt: 1, responseStatus: 200, error: null }],
     })
 
     const notMine = await executeAs(

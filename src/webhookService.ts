@@ -31,6 +31,17 @@ export type WebhookServiceOptions = UrlOptions & {
   sequelizeInstance?: any
 }
 
+/** One attempt of a delivery, as kept in its `attempts` column. */
+export type DeliveryAttempt = {
+  /** 1 for the first send, 2 for the first retry... */
+  attempt: number
+  /** When the attempt started, as an ISO 8601 string. */
+  at: string
+  responseStatus: number | null
+  durationMs: number | null
+  error: string | null
+}
+
 export type DeliveryResult = {
   webhookId: number
   deliveryId: number
@@ -41,6 +52,8 @@ export type DeliveryResult = {
   error: string | null
   attempt: number
   nextAttemptAt: Date | null
+  /** Every attempt of the delivery so far, oldest first. */
+  attempts: DeliveryAttempt[]
 }
 
 export const DEFAULT_RETRY_DELAYS_MS = [
@@ -216,6 +229,7 @@ export default function createWebhookService(options: WebhookServiceOptions) {
       error: delivery.error,
       attempt: delivery.attempt,
       nextAttemptAt: delivery.nextAttemptAt,
+      attempts: delivery.attempts,
     }
   }
 
@@ -255,7 +269,8 @@ export default function createWebhookService(options: WebhookServiceOptions) {
   }
 
   /**
-   * Makes one attempt of a delivery and records its result.
+   * Makes one attempt of a delivery and records its result, in one write:
+   * the last result on the row, and the attempt appended to `attempts`.
    * `retry`: when the attempt fails, schedule the next one if any is left.
    */
   async function attempt(
@@ -265,12 +280,21 @@ export default function createWebhookService(options: WebhookServiceOptions) {
   ) {
     const result = await send(webhook, delivery)
     const attemptNumber = delivery.attempt + 1
+    const entry: DeliveryAttempt = {
+      attempt: attemptNumber,
+      at: now.toISOString(),
+      responseStatus: result.status,
+      durationMs: result.durationMs,
+      error: result.error,
+    }
     const response = {
       attempt: attemptNumber,
       responseStatus: result.status,
       responseBody: result.body,
       error: result.error,
       durationMs: result.durationMs,
+      // A new array, so that Sequelize sees the change.
+      attempts: [...delivery.attempts, entry],
     }
 
     if (result.succeeded) {

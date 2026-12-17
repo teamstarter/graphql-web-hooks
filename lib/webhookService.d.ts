@@ -25,6 +25,16 @@ export type WebhookServiceOptions = UrlOptions & {
     dbConfig?: any;
     sequelizeInstance?: any;
 };
+/** One attempt of a delivery, as kept in its `attempts` column. */
+export type DeliveryAttempt = {
+    /** 1 for the first send, 2 for the first retry... */
+    attempt: number;
+    /** When the attempt started, as an ISO 8601 string. */
+    at: string;
+    responseStatus: number | null;
+    durationMs: number | null;
+    error: string | null;
+};
 export type DeliveryResult = {
     webhookId: number;
     deliveryId: number;
@@ -35,6 +45,8 @@ export type DeliveryResult = {
     error: string | null;
     attempt: number;
     nextAttemptAt: Date | null;
+    /** Every attempt of the delivery so far, oldest first. */
+    attempts: DeliveryAttempt[];
 };
 export declare const DEFAULT_RETRY_DELAYS_MS: number[];
 /**

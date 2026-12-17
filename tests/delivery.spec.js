@@ -554,6 +554,157 @@ describe('retries and pause', () => {
   })
 })
 
+describe('attempts', () => {
+  const plain = (delivery) => delivery.get({ plain: true })
+
+  it('a delivery that succeeds keeps its one attempt', async () => {
+    const webhook = await createWebhook({ path: '/ok' })
+    const before = Date.now()
+
+    const [result] = await service().deliver(event())
+
+    const delivery = await models.webhookDelivery.findByPk(result.deliveryId)
+    expect(delivery.webhookId).toBe(webhook.id)
+    expect(delivery.attempts).toHaveLength(1)
+    const [only] = delivery.attempts
+    expect(only).toEqual({
+      attempt: 1,
+      at: expect.any(String),
+      responseStatus: 200,
+      durationMs: delivery.durationMs,
+      error: null,
+    })
+    expect(Date.parse(only.at)).toBeGreaterThanOrEqual(before)
+    expect(Date.parse(only.at)).toBeLessThanOrEqual(Date.now())
+    // The body stays on the row, for the last attempt only.
+    expect(delivery.responseBody).toBe('ok')
+    expect(result.attempts).toEqual(delivery.attempts)
+  })
+
+  it('a delivery that fails, then succeeds at the second retry, keeps its three attempts in order', async () => {
+    const webhook = await createWebhook({ path: '/error' })
+    const webhooks = service()
+    const t0 = Date.now()
+
+    const [first] = await webhooks.deliver(event())
+    const firstRetry = new Date(t0 + 2 * MINUTE)
+    await webhooks.retryDueDeliveries({ now: firstRetry })
+    await webhook.update({ url: receiver.url('/ok') })
+    const secondRetry = new Date(firstRetry.getTime() + 11 * MINUTE)
+    const [last] = await webhooks.retryDueDeliveries({ now: secondRetry })
+
+    expect(last).toMatchObject({
+      deliveryId: first.deliveryId,
+      status: 'succeeded',
+      attempt: 3,
+    })
+    const delivery = await models.webhookDelivery.findByPk(first.deliveryId)
+    expect(delivery.attempts.map((a) => a.attempt)).toEqual([1, 2, 3])
+    expect(delivery.attempts.map((a) => a.responseStatus)).toEqual([
+      500, 500, 200,
+    ])
+    expect(delivery.attempts.map((a) => a.error)).toEqual([null, null, null])
+    expect(Date.parse(delivery.attempts[0].at)).toBeGreaterThanOrEqual(t0)
+    expect(Date.parse(delivery.attempts[0].at)).toBeLessThan(t0 + MINUTE)
+    expect(delivery.attempts[1].at).toBe(firstRetry.toISOString())
+    expect(delivery.attempts[2].at).toBe(secondRetry.toISOString())
+    expect(
+      delivery.attempts.every((a) => typeof a.durationMs === 'number')
+    ).toBe(true)
+    expect(last.attempts).toEqual(delivery.attempts)
+    expect(receiver.requests).toHaveLength(3)
+  })
+
+  it('keeps the error of an attempt that got no response', async () => {
+    const webhook = await createWebhook({ path: '/slow' })
+    const [result] = await service({ retryDelaysMs: [] }).deliver(event())
+    expect(result.status).toBe('failed')
+    expect(result.attempts).toEqual([
+      {
+        attempt: 1,
+        at: expect.any(String),
+        responseStatus: null,
+        durationMs: expect.any(Number),
+        error: expect.any(String),
+      },
+    ])
+    expect(result.attempts[0].error).toBe(result.error)
+    expect(result.webhookId).toBe(webhook.id)
+  })
+
+  it('adds no attempt when a due retry is dropped because the webhook is paused', async () => {
+    const webhook = await createWebhook({ path: '/error' })
+    const webhooks = service()
+    const [first] = await webhooks.deliver(event())
+    await webhook.update({ state: 'paused' })
+
+    const [retry] = await webhooks.retryDueDeliveries({
+      now: new Date(Date.now() + 2 * MINUTE),
+    })
+    expect(retry.status).toBe('failed')
+    expect(retry.attempts).toHaveLength(1)
+    const delivery = await models.webhookDelivery.findByPk(first.deliveryId)
+    expect(delivery.attempts.map((a) => a.responseStatus)).toEqual([500])
+  })
+
+  it('sendTest and resendDelivery record their attempt', async () => {
+    const webhook = await createWebhook({ path: '/ok' })
+    const webhooks = service()
+    const test = await webhooks.sendTest(webhook, {
+      eventType: EVENT,
+      data: { test: true },
+    })
+    expect((await test.reload()).attempts).toMatchObject([
+      { attempt: 1, responseStatus: 200 },
+    ])
+    const copy = await webhooks.resendDelivery(test)
+    expect((await copy.reload()).attempts).toMatchObject([
+      { attempt: 1, responseStatus: 200 },
+    ])
+    // The original keeps its own attempts.
+    expect((await test.reload()).attempts).toHaveLength(1)
+  })
+
+  it('a delivery sent before the migration reads []', async () => {
+    const { Sequelize } = require('sequelize')
+    const queryInterface = models.sequelize.getQueryInterface()
+    const migrationsDir = path.join(__dirname, '../migrations')
+    const files = fs.readdirSync(migrationsDir).sort()
+    const run = (file) =>
+      require(path.join(migrationsDir, file)).up(queryInterface, Sequelize)
+    const migration = '20261216120000-add-webhook-delivery-attempts.js'
+    expect(files).toContain(migration)
+
+    await deleteTables()
+    for (const file of files.filter((file) => file < migration)) {
+      await run(file)
+    }
+    const now = new Date()
+    await queryInterface.bulkInsert('webhookDelivery', [
+      {
+        webhookId: 1,
+        eventType: EVENT,
+        payload: '{"orderId":1}',
+        status: 'succeeded',
+        responseStatus: 200,
+        attempt: 1,
+        isTest: false,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ])
+    for (const file of files.filter((file) => file >= migration)) {
+      await run(file)
+    }
+
+    const [old] = await models.webhookDelivery.findAll()
+    expect(old.getDataValue('attempts')).toEqual([])
+    expect(old.attempts).toEqual([])
+    expect(plain(old).attempts).toEqual([])
+    expect(old.toJSON().attempts).toEqual([])
+  })
+})
+
 describe('webhook URLs', () => {
   it('refuses private, loopback, link-local and metadata addresses', () => {
     for (const address of [

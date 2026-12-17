@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.2.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.1.0...v4.2.0) (2026-12-16)
+
+
+### Features
+
+* **delivery:** each delivery keeps every attempt in a new `attempts` column (JSON): `{ attempt, at, responseStatus, durationMs, error }`, oldest first. The first send of `deliver`, each retry of `retryDueDeliveries`, a resend and a test send append their attempt, in the same write as the rest of the row. `responseBody` stays the one of the last attempt. The GraphQL type of `webhookDelivery` and `DeliveryResult` expose `attempts`, and the type `DeliveryAttempt` is exported. Run `gwh migrate`: the deliveries sent before read `[]`. (TEA-4120)
+
+## [4.1.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.0.0...v4.1.0) (2026-12-07)
+
+
+### Features
+
+* **scope:** every action stays in the scope of the request, and the hooks of the host are awaited. (TEA-3704)
+* **delivery:** `createWebhookService` with `deliver` and `retryDueDeliveries`: one recorded delivery per webhook in the new `webhookDelivery` table, an HMAC signature, retries after 1 min, 10 min and 1 h, and a pause after repeated failures; the mutations of a settings page. (TEA-3705)
+
+
+### Bug Fixes
+
+* **cli:** `gwh migrate` reads a relative config path from the current folder, and no longer from its own folder. It prints its error and exits with 1 instead of an unhandled rejection. (TEA-3706)
+
 ## [4.0.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.3.1...v4.0.0) (2025-04-09)
 
 

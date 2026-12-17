@@ -17,7 +17,7 @@ declare function retryDueDeliveries({ now, limit, ...options }: WebhookServiceOp
     limit?: number;
 }): Promise<import("./webhookService").DeliveryResult[]>;
 export { getApolloServer, getModels, getCallWebhook, getNewClient, getStandAloneServer, hasWebhookForEvenType, hasWebhookForEventType, createWebhookService, retryDueDeliveries, computeSignature, signatureHeaderValue, validateWebhookUrl, isBlockedAddress, WebhookUrlError, };
-export type { WebhookService, WebhookServiceOptions, DeliveryResult, } from './webhookService';
+export type { WebhookService, WebhookServiceOptions, DeliveryAttempt, DeliveryResult, } from './webhookService';
 export type { Hooks, ModelHooks, ActionHooks, HookFunction, } from './graphql/hooks';
 export type { GetMetadataFromContext } from './graphql/scope';
 export type { UrlOptions } from './url';
