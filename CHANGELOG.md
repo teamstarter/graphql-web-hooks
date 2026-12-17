@@ -2,25 +2,19 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## [4.2.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.1.0...v4.2.0) (2026-12-16)
-
-
-### Features
-
-* **delivery:** each delivery keeps every attempt in a new `attempts` column (JSON): `{ attempt, at, responseStatus, durationMs, error }`, oldest first. The first send of `deliver`, each retry of `retryDueDeliveries`, a resend and a test send append their attempt, in the same write as the rest of the row. `responseBody` stays the one of the last attempt. The GraphQL type of `webhookDelivery` and `DeliveryResult` expose `attempts`, and the type `DeliveryAttempt` is exported. Run `gwh migrate`: the deliveries sent before read `[]`. (TEA-4120)
-
 ## [4.1.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.0.0...v4.1.0) (2026-12-07)
 
 
 ### Features
 
-* **scope:** every action stays in the scope of the request, and the hooks of the host are awaited. (TEA-3704)
-* **delivery:** `createWebhookService` with `deliver` and `retryDueDeliveries`: one recorded delivery per webhook in the new `webhookDelivery` table, an HMAC signature, retries after 1 min, 10 min and 1 h, and a pause after repeated failures; the mutations of a settings page. (TEA-3705)
+* **TEA-3704:** keep every action in the scope of the request, and await the host hooks ([96b591f](https://github.com/teamstarter/graphql-web-hooks/commit/96b591f038ac8a409645f8d4f668c69f913ff85f))
+* **TEA-3705:** signed deliveries with retries and pause, and the mutations of a settings page ([57d322d](https://github.com/teamstarter/graphql-web-hooks/commit/57d322d50a55a5d5722c71e58ab01b1c9150e264))
 
 
 ### Bug Fixes
 
-* **cli:** `gwh migrate` reads a relative config path from the current folder, and no longer from its own folder. It prints its error and exits with 1 instead of an unhandled rejection. (TEA-3706)
+* **TEA-3707:** fixes of the code review ([04cf3eb](https://github.com/teamstarter/graphql-web-hooks/commit/04cf3eb3009193c8e30f2b29c6ab882271aec4e3))
+* **cli:** `gwh migrate` reads a relative config path from the current folder, and no longer from its own folder: a host calls it as `gwh migrate ./config/sequelizeConfig.ts`. It prints its error and exits with 1 instead of an unhandled rejection. (TEA-3706)
 
 ## [4.0.0](https://github.com/teamstarter/graphql-web-hooks/compare/v3.3.1...v4.0.0) (2025-04-09)
 
