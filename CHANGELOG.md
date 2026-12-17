@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## [4.2.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.1.0...v4.2.0) (2026-12-17)
+
+
+### Features
+
+* **TEA-4120:** each delivery keeps the time, status, duration and error of every attempt ([583a49a](https://github.com/teamstarter/graphql-web-hooks/commit/583a49a076dc7f4e28eeb9d9a6b0a3db74609ad6))
+
 ## [4.1.0](https://github.com/teamstarter/graphql-web-hooks/compare/v4.0.0...v4.1.0) (2026-12-07)
 
 
